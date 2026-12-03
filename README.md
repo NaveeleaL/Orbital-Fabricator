@@ -19,8 +19,11 @@ taking your ship, modules and (later) skills into account.
 
 | Path | Content |
 |---|---|
+| `index.html` | Calculator (work in progress) |
+| `editor.html`, `js/editor/` | Data editor for the team (login required, `?preview` = read-only without login) |
 | `js/config.js` | Public Supabase URL and publishable key |
-| `supabase/schema.sql` | Database schema, permissions and change log |
+| `supabase/schema.sql` | Database schema, permissions and change log (run once) |
+| `supabase/migrations/` | Later database changes, run in numeric order |
 | `DATA_FORMAT.md` | Spreadsheet format used for collecting data in game |
 | `OrbitalFabricator_Data.xlsx` | Empty spreadsheet template |
 
