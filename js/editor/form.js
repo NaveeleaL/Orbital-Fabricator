@@ -2,13 +2,15 @@
 // plus validation. Raw values are what the user types: strings for text,
 // numbers and references (by name), booleans for checkboxes.
 import { nameOf, findByName } from '../data.js';
+import { t } from '../i18n.js';
 
+// label is a text key (see js/lang)
 export const TARGET_KINDS = [
-  { kind: '', label: '— everything —' },
-  { kind: 'category', label: 'Item category', col: 'target_category' },
-  { kind: 'item', label: 'Item', col: 'target_item_id', table: 'items' },
-  { kind: 'facility', label: 'Facility', col: 'target_facility_id', table: 'facilities' },
-  { kind: 'facility_type', label: 'Facility type', col: 'target_facility_type' },
+  { kind: '', label: 'ed.target.everything' },
+  { kind: 'category', label: 'ed.target.category', col: 'target_category' },
+  { kind: 'item', label: 'ed.target.item', col: 'target_item_id', table: 'items' },
+  { kind: 'facility', label: 'ed.target.facility', col: 'target_facility_id', table: 'facilities' },
+  { kind: 'facility_type', label: 'ed.target.facilityType', col: 'target_facility_type' },
 ];
 
 export function toRaw(field, row) {
@@ -45,7 +47,7 @@ export function defaultsRaw(fields) {
 function fromRaw(field, raw, errors, where) {
   const label = `${where}${field.label}`;
   const missing = () => {
-    if (field.required) errors.push(`${label} is required.`);
+    if (field.required) errors.push(t('ed.err.required', { label }));
   };
 
   switch (field.type) {
@@ -55,18 +57,18 @@ function fromRaw(field, raw, errors, where) {
     case 'number': {
       const s = String(raw ?? '').trim();
       if (s === '' || s === '?') {
-        if (field.required && !(s === '?' && field.allowUnknown)) errors.push(`${label} is required.`);
+        if (field.required && !(s === '?' && field.allowUnknown)) errors.push(t('ed.err.required', { label }));
         return { [field.f]: null };
       }
       const n = Number(s.replace(',', '.'));
       if (!Number.isFinite(n)) {
-        errors.push(`${label}: "${s}" is not a number.`);
+        errors.push(t('ed.err.notNumber', { label, value: s }));
         return {};
       }
-      if (field.int && !Number.isInteger(n)) errors.push(`${label} must be a whole number.`);
-      if (field.positive && n <= 0) errors.push(`${label} must be greater than 0.`);
-      if (field.min != null && n < field.min) errors.push(`${label} must be at least ${field.min}.`);
-      if (field.max != null && n > field.max) errors.push(`${label} must be at most ${field.max}.`);
+      if (field.int && !Number.isInteger(n)) errors.push(t('ed.err.int', { label }));
+      if (field.positive && n <= 0) errors.push(t('ed.err.positive', { label }));
+      if (field.min != null && n < field.min) errors.push(t('ed.err.min', { label, min: field.min }));
+      if (field.max != null && n > field.max) errors.push(t('ed.err.max', { label, max: field.max }));
       return { [field.f]: n };
     }
 
@@ -78,7 +80,7 @@ function fromRaw(field, raw, errors, where) {
       }
       const r = findByName(field.table, s);
       if (!r) {
-        errors.push(`${label}: "${s}" does not exist yet. Create it first (exact name).`);
+        errors.push(t('ed.err.refMissing', { label, value: s }));
         return {};
       }
       return { [field.f]: r.id };
@@ -90,12 +92,12 @@ function fromRaw(field, raw, errors, where) {
       if (!k?.col) return out;
       const s = String(raw.value ?? '').trim();
       if (!s) {
-        errors.push(`${label}: choose the ${k.label.toLowerCase()}.`);
+        errors.push(t('ed.err.chooseTarget', { label, kind: t(k.label), kindLower: t(k.label).toLowerCase() }));
         return out;
       }
       if (k.table) {
         const r = findByName(k.table, s);
-        if (!r) errors.push(`${label}: "${s}" does not exist.`);
+        if (!r) errors.push(t('ed.err.notExist', { label, value: s }));
         else out[k.col] = r.id;
       } else {
         out[k.col] = s;
@@ -134,17 +136,17 @@ export const keyStr = (cols, row) => cols.map((c) => row[c]).join('|');
 export function friendlyError(e, action = 'save') {
   switch (e?.code) {
     case '23505':
-      return 'This name / ID already exists.';
+      return t('ed.err.duplicate');
     case '23503':
       return action === 'delete'
-        ? 'Cannot delete: this entry is still used elsewhere (e.g. in recipes, effects or as a list value). Remove those uses first.'
-        : 'A referenced entry does not exist (anymore). Reload the page and try again.';
+        ? t('ed.err.inUse')
+        : t('ed.err.refGone');
     case '23514':
-      return `A value is not allowed by the database rules (${e.message}).`;
+      return t('ed.err.check', { message: e.message });
     case '42501':
-      return 'You do not have permission to change data.';
+      return t('ed.err.permission');
     case 'PGRST116':
-      return 'Nothing was changed – you may lack permission, or someone deleted the entry meanwhile. Reload the page.';
+      return t('ed.err.nothingChanged');
     default:
       return e?.message ?? String(e);
   }

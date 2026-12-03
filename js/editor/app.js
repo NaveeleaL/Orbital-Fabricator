@@ -1,7 +1,8 @@
 import { supabase } from '../supabase.js';
 import { h, toast } from '../dom.js';
 import { db, load, nameOf } from '../data.js';
-import { ENTITIES, NAV, TABLE_LABELS } from './entities.js';
+import { ENTITIES, NAV, TABLE_LABELS, buildEntities } from './entities.js';
+import { t, locale, onLangChange, languageSelect, translatePage } from '../i18n.js';
 import {
   TARGET_KINDS, toRawAll, defaultsRaw, buildPayload, diff, keyObj, keyStr, friendlyError,
 } from './form.js';
@@ -10,10 +11,15 @@ const root = document.getElementById('app');
 const state = { user: null, editor: null, view: 'items', form: null, dirty: false, search: {} };
 const els = {};
 
+// {what} / {whatLower} parameters for texts like "+ New item"
+const what = (ent) => ({ what: ent.singular, whatLower: ent.singular.toLowerCase() });
+
 // =====================================================================
 // Auth
 // =====================================================================
 async function start() {
+  translatePage();
+  onLangChange(relabel);
   const { data: { session } } = await supabase.auth.getSession();
   if (session) await enter(session.user);
   else showLogin();
@@ -29,9 +35,10 @@ supabase.auth.onAuthStateChange((event) => {
 });
 
 function showLogin(message = '') {
-  const email = h('input', { type: 'email', required: true, autocomplete: 'username', placeholder: 'Email' });
-  const pw = h('input', { type: 'password', required: true, autocomplete: 'current-password', placeholder: 'Password' });
-  const btn = h('button', { type: 'submit', class: 'primary' }, 'Log in');
+  state.screen = 'login';
+  const email = h('input', { type: 'email', required: true, autocomplete: 'username', placeholder: t('ed.login.email') });
+  const pw = h('input', { type: 'password', required: true, autocomplete: 'current-password', placeholder: t('ed.login.password') });
+  const btn = h('button', { type: 'submit', class: 'primary' }, t('ed.login.submit'));
   const err = h('p', { class: 'error' }, message);
   const form = h('form', {
     class: 'card login',
@@ -42,30 +49,31 @@ function showLogin(message = '') {
       const { data, error } = await supabase.auth.signInWithPassword({ email: email.value.trim(), password: pw.value });
       btn.disabled = false;
       if (error) {
-        err.textContent = error.message === 'Invalid login credentials' ? 'Wrong email or password.' : error.message;
+        err.textContent = error.message === 'Invalid login credentials' ? t('ed.login.wrong') : error.message;
         return;
       }
       await enter(data.user);
     },
   },
-  h('h1', {}, 'Orbital Fabricator'),
-  h('p', { class: 'muted' }, 'Editor login for the data team'),
+  h('div', { class: 'login-head' }, h('h1', {}, 'Orbital Fabricator'), languageSelect()),
+  h('p', { class: 'muted' }, t('ed.login.subtitle')),
   email, pw, btn, err,
-  h('p', { class: 'muted small' }, h('a', { href: './' }, '← Back to the calculator')));
+  h('p', { class: 'muted small' }, h('a', { href: './' }, t('ed.login.back'))));
   root.replaceChildren(h('div', { class: 'center' }, form));
   email.focus();
 }
 
 async function enter(user) {
   state.user = user;
-  root.replaceChildren(h('div', { class: 'center muted' }, 'Loading …'));
+  root.replaceChildren(h('div', { class: 'center muted' }, t('ed.loading')));
   const { data: editor, error } = await supabase.from('editors').select('*').eq('user_id', user.id).maybeSingle();
   if (error) return showLogin(friendlyError(error));
   if (!editor) {
+    state.screen = 'norights';
     root.replaceChildren(h('div', { class: 'center' }, h('div', { class: 'card' },
-      h('h2', {}, 'No editor rights'),
-      h('p', {}, `You are logged in as ${user.email}, but this account is not registered as an editor yet. Ask the admin to add you.`),
-      h('button', { onclick: logout }, 'Log out'))));
+      h('h2', {}, t('ed.noRights.title')),
+      h('p', {}, t('ed.noRights.text', { email: user.email })),
+      h('button', { onclick: logout }, t('ed.logout')))));
     return;
   }
   await openEditor(editor);
@@ -73,10 +81,11 @@ async function enter(user) {
 
 async function openEditor(editor) {
   state.editor = editor;
+  state.screen = 'editor';
   try {
     await load();
   } catch (e) {
-    root.replaceChildren(h('div', { class: 'center error' }, `Could not load data: ${friendlyError(e)}`));
+    root.replaceChildren(h('div', { class: 'center error' }, t('ed.loadError', { error: friendlyError(e) })));
     return;
   }
   renderShell();
@@ -99,13 +108,40 @@ function renderShell() {
   els.lists = h('div', { hidden: true });
   const header = h('header', { class: 'topbar' },
     h('a', { href: './', class: 'brand' }, 'Orbital Fabricator'),
-    h('span', { class: 'tag' }, 'Editor'),
+    h('span', { class: 'tag' }, t('ed.tag')),
     h('span', { class: 'spacer' }),
     h('span', { class: 'muted' }, state.editor.display_name || state.user.email),
-    h('button', { class: 'ghost', onclick: logout }, 'Log out'));
+    languageSelect(),
+    h('button', { class: 'ghost', onclick: logout }, t('ed.logout')));
   root.replaceChildren(header, h('div', { class: 'layout' }, els.nav, els.main), els.lists);
   renderDatalists();
   renderNav();
+}
+
+// language switched: redraw everything, keep unsaved form input
+function relabel() {
+  buildEntities();
+  if (state.screen === 'login') {
+    showLogin();
+    return;
+  }
+  if (state.screen === 'norights') {
+    enter(state.user);
+    return;
+  }
+  if (state.screen !== 'editor') return;
+  renderShell();
+  if (state.view === 'changelog') {
+    renderChangelog();
+    return;
+  }
+  const ent = ENTITIES[state.view];
+  renderEntityView(ent);
+  if (state.form) {
+    state.form.ent = ent;
+    renderForm();
+    renderRows(ent);
+  }
 }
 
 function renderNav() {
@@ -115,14 +151,14 @@ function renderNav() {
       class: `nav-item${v === state.view ? ' active' : ''}`,
       onclick: () => go(v),
     },
-    v === 'changelog' ? 'Change log' : ENTITIES[v].label,
+    v === 'changelog' ? t('ed.log.title') : ENTITIES[v].label,
     ENTITIES[v] ? h('span', { class: 'count' }, String(db[ENTITIES[v].table].length)) : null)))));
 }
 
 // <datalist>s power the type-to-search inputs for items and facilities
 function renderDatalists() {
-  els.lists.replaceChildren(...['items', 'facilities'].map((t) =>
-    h('datalist', { id: `dl-${t}` }, ...db[t].map((r) => h('option', { value: r.name })))));
+  els.lists.replaceChildren(...['items', 'facilities'].map((table) =>
+    h('datalist', { id: `dl-${table}` }, ...db[table].map((r) => h('option', { value: r.name })))));
 }
 
 function parseHash() {
@@ -135,7 +171,7 @@ function setHash(view, keyText) {
 }
 
 function confirmLeave() {
-  return !state.dirty || confirm('You have unsaved changes. Discard them?');
+  return !state.dirty || confirm(t('ed.unsaved'));
 }
 
 function go(view, id = null, force = false) {
@@ -180,10 +216,10 @@ function renderEntityView(ent) {
   els.count = h('span', { class: 'muted' });
   els.tbody = h('tbody');
   els.form = h('section', { class: 'form-pane' },
-    h('div', { class: 'empty muted' }, `Select an entry on the left or create a new ${ent.singular.toLowerCase()}.`));
+    h('div', { class: 'empty muted' }, t('ed.selectHint', what(ent))));
   const search = h('input', {
     type: 'search',
-    placeholder: 'Search …',
+    placeholder: t('ed.search'),
     value: state.search[ent.table] ?? '',
     oninput: (e) => {
       state.search[ent.table] = e.target.value;
@@ -193,7 +229,7 @@ function renderEntityView(ent) {
   const list = h('section', { class: 'list-pane' },
     h('div', { class: 'toolbar' },
       h('h2', {}, ent.label), els.count, h('span', { class: 'spacer' }),
-      h('button', { class: 'primary', onclick: () => { if (confirmLeave()) openForm(ent, null); } }, `+ New ${ent.singular.toLowerCase()}`)),
+      h('button', { class: 'primary', onclick: () => { if (confirmLeave()) openForm(ent, null); } }, t('ed.new', what(ent)))),
     search,
     ent.info ? h('p', { class: 'muted small' }, ent.info) : null,
     h('div', { class: 'table-wrap' },
@@ -211,7 +247,7 @@ function renderRows(ent) {
   const selected = state.form?.orig ? keyStr(ent.key, state.form.orig) : null;
   els.count.textContent = q ? `${rows.length} / ${all.length}` : String(all.length);
   if (!rows.length) {
-    els.tbody.replaceChildren(h('tr', {}, h('td', { colspan: ent.columns.length, class: 'muted' }, q ? 'No matches.' : 'Nothing here yet.')));
+    els.tbody.replaceChildren(h('tr', {}, h('td', { colspan: ent.columns.length, class: 'muted' }, q ? t('ed.noMatches') : t('ed.nothingYet'))));
     return;
   }
   els.tbody.replaceChildren(...rows.map((r) => h('tr', {
@@ -259,12 +295,12 @@ function closeForm() {
 function renderForm() {
   const f = state.form;
   const { ent } = f;
-  const title = f.orig ? ent.title(f.orig) : `New ${ent.singular.toLowerCase()}`;
-  els.saveBtn = h('button', { class: 'primary', onclick: save, title: 'Ctrl+S' }, 'Save');
+  const title = f.orig ? ent.title(f.orig) : t('ed.newTitle', what(ent));
+  els.saveBtn = h('button', { class: 'primary', onclick: save, title: 'Ctrl+S' }, t('ed.save'));
   els.form.replaceChildren(...[
     h('div', { class: 'form-head' },
       h('h2', {}, title),
-      h('button', { class: 'ghost', title: 'Close', onclick: closeForm }, '✕')),
+      h('button', { class: 'ghost', title: t('ed.close'), onclick: closeForm }, '✕')),
     f.errors.length ? h('div', { class: 'errors' }, h('ul', {}, ...f.errors.map((e) => h('li', {}, e)))) : null,
     h('div', { class: 'fields' }, ...ent.fields.map((fd) => h('label', { class: `field${fd.type === 'textarea' ? ' wide' : ''}` },
       h('span', {}, fd.label, fd.required ? h('b', { class: 'req' }, ' *') : null),
@@ -273,9 +309,9 @@ function renderForm() {
     ...(ent.children ?? []).map(renderChildSection),
     h('div', { class: 'actions' },
       els.saveBtn,
-      f.orig ? h('button', { onclick: () => { if (confirmLeave()) openForm(ent, null, f.orig); } }, 'Duplicate') : null,
+      f.orig ? h('button', { onclick: () => { if (confirmLeave()) openForm(ent, null, f.orig); } }, t('ed.duplicate')) : null,
       h('span', { class: 'spacer' }),
-      f.orig ? h('button', { class: 'danger', onclick: remove }, 'Delete') : null),
+      f.orig ? h('button', { class: 'danger', onclick: remove }, t('ed.delete')) : null),
     f.orig && ent.usage ? renderUsage(ent.usage(f.orig)) : null,
   ].filter(Boolean));
 }
@@ -286,7 +322,7 @@ function normOptions(list) {
 
 function selectInput(options, value, onChange, emptyLabel = '—') {
   const opts = normOptions(options);
-  if (value && !opts.some((o) => o.value === value)) opts.push({ value, label: `${value} (missing)` });
+  if (value && !opts.some((o) => o.value === value)) opts.push({ value, label: t('ed.missing', { value }) });
   return h('select', { value, onchange: (e) => onChange(e.target.value) },
     h('option', { value: '' }, emptyLabel),
     ...opts.map((o) => h('option', { value: o.value }, o.label)));
@@ -306,7 +342,7 @@ function fieldInput(fd, obj) {
     case 'select':
       return selectInput(fd.options(), v, set, fd.empty);
     case 'ref':
-      return h('input', { type: 'text', class: 'ref', list: `dl-${fd.table}`, value: v, placeholder: 'Type to search …', oninput: (e) => set(e.target.value) });
+      return h('input', { type: 'text', class: 'ref', list: `dl-${fd.table}`, value: v, placeholder: t('ed.typeToSearch'), oninput: (e) => set(e.target.value) });
     case 'number':
       return h('input', { type: 'text', class: 'num', inputmode: 'decimal', value: v, placeholder: fd.allowUnknown ? '?' : null, oninput: (e) => set(e.target.value) });
     case 'target':
@@ -319,24 +355,24 @@ function fieldInput(fd, obj) {
 function targetInput(fd, obj) {
   const wrap = h('div', { class: 'target' });
   const draw = () => {
-    const t = obj[fd.f];
-    const k = TARGET_KINDS.find((x) => x.kind === t.kind);
+    const tv = obj[fd.f];
+    const k = TARGET_KINDS.find((x) => x.kind === tv.kind);
     const kind = h('select', {
-      value: t.kind,
+      value: tv.kind,
       onchange: (e) => {
         obj[fd.f] = { kind: e.target.value, value: '' };
         state.dirty = true;
         draw();
       },
-    }, ...TARGET_KINDS.map((x) => h('option', { value: x.kind }, x.label)));
+    }, ...TARGET_KINDS.map((x) => h('option', { value: x.kind }, t(x.label))));
     const setVal = (v) => {
-      t.value = v;
+      tv.value = v;
       state.dirty = true;
     };
     let val = null;
-    if (k?.table) val = h('input', { type: 'text', class: 'ref', list: `dl-${k.table}`, value: t.value, placeholder: k.label, oninput: (e) => setVal(e.target.value) });
-    else if (k?.kind === 'category') val = selectInput(db.item_categories.map((r) => r.name), t.value, setVal);
-    else if (k?.kind === 'facility_type') val = selectInput(db.facility_types.map((r) => r.name), t.value, setVal);
+    if (k?.table) val = h('input', { type: 'text', class: 'ref', list: `dl-${k.table}`, value: tv.value, placeholder: t(k.label), oninput: (e) => setVal(e.target.value) });
+    else if (k?.kind === 'category') val = selectInput(db.item_categories.map((r) => r.name), tv.value, setVal);
+    else if (k?.kind === 'facility_type') val = selectInput(db.facility_types.map((r) => r.name), tv.value, setVal);
     wrap.replaceChildren(kind, ...(val ? [val] : []));
   };
   draw();
@@ -354,14 +390,14 @@ function renderChildSection(c) {
           ...c.fields.map((fd) => h('td', {}, fieldInput(fd, r.raw))),
           h('td', {}, h('button', {
             class: 'ghost small',
-            title: 'Remove row',
+            title: t('ed.removeRow'),
             onclick: () => {
               rows.splice(i, 1);
               state.dirty = true;
               draw();
             },
           }, '✕'))))))
-      : h('p', { class: 'muted small' }, 'No entries yet.');
+      : h('p', { class: 'muted small' }, t('ed.noEntries'));
     section.replaceChildren(
       h('div', { class: 'children-head' },
         h('h3', {}, c.label),
@@ -420,14 +456,14 @@ async function save() {
   const payload = buildPayload(ent.fields, f.raw, errors);
   const children = (ent.children ?? []).map((c) => ({
     c,
-    rows: f.children[c.table].map((r, i) => ({ r, payload: buildPayload(c.fields, r.raw, errors, `${c.label.split(' (')[0]}, row ${i + 1}: `) })),
+    rows: f.children[c.table].map((r, i) => ({ r, payload: buildPayload(c.fields, r.raw, errors, t('ed.rowPrefix', { section: c.label.split(' (')[0], n: i + 1 })) })),
   }));
   for (const { c, rows } of children) {
     if (!c.unique) continue;
     const seen = new Set();
     rows.forEach(({ payload: p }, i) => {
       const k = c.unique.map((u) => p[u]).join('|');
-      if (seen.has(k)) errors.push(`Row ${i + 1}: ${c.uniqueMsg}`);
+      if (seen.has(k)) errors.push(t('ed.row', { n: i + 1, msg: c.uniqueMsg }));
       seen.add(k);
     });
   }
@@ -439,7 +475,7 @@ async function save() {
   }
 
   els.saveBtn.disabled = true;
-  els.saveBtn.textContent = 'Saving …';
+  els.saveBtn.textContent = t('ed.saving');
   try {
     // Every step records what is now stored, so a retry after a partial
     // failure continues where it stopped instead of creating duplicates.
@@ -457,7 +493,7 @@ async function save() {
     const fresh = db[ent.table].find((r) => keyStr(ent.key, r) === keyStr(ent.key, f.orig));
     renderEntityView(ent);
     if (fresh) openForm(ent, fresh);
-    toast('Saved ✓');
+    toast(t('ed.saved'));
   } catch (e) {
     f.errors = [friendlyError(e)];
     renderForm();
@@ -493,7 +529,7 @@ async function remove() {
   if (!f?.orig) return;
   const { ent } = f;
   const warn = ent.deleteWarning?.(f.orig);
-  const msg = `Delete ${ent.singular.toLowerCase()} "${ent.title(f.orig)}"?${warn ? `\n\n${warn}` : ''}\n\nThe old values stay visible in the change log.`;
+  const msg = `${t('ed.deleteConfirm', { ...what(ent), name: ent.title(f.orig) })}${warn ? `\n\n${warn}` : ''}\n\n${t('ed.deleteLogNote')}`;
   if (!confirm(msg)) return;
   try {
     const deleted = must(await supabase.from(ent.table).delete().match(keyObj(ent.key, f.orig)).select());
@@ -504,7 +540,7 @@ async function remove() {
     state.form = null;
     setHash(state.view, null);
     renderEntityView(ent);
-    toast('Deleted');
+    toast(t('ed.deleted'));
   } catch (e) {
     f.errors = [friendlyError(e, 'delete')];
     renderForm();
@@ -554,33 +590,33 @@ function logDetails(entry) {
 }
 
 async function renderChangelog() {
-  els.main.replaceChildren(h('section', { class: 'log-pane' }, h('h2', {}, 'Change log'), h('p', { class: 'muted' }, 'Loading …')));
+  els.main.replaceChildren(h('section', { class: 'log-pane' }, h('h2', {}, t('ed.log.title')), h('p', { class: 'muted' }, t('ed.loading'))));
   const [log, editors] = await Promise.all([
     supabase.from('change_log').select('*').order('changed_at', { ascending: false }).limit(300),
     supabase.from('editors').select('user_id, display_name'),
   ]);
   if (state.view !== 'changelog') return;
   if (log.error) {
-    els.main.replaceChildren(h('section', { class: 'log-pane' }, h('h2', {}, 'Change log'), h('p', { class: 'error' }, friendlyError(log.error))));
+    els.main.replaceChildren(h('section', { class: 'log-pane' }, h('h2', {}, t('ed.log.title')), h('p', { class: 'error' }, friendlyError(log.error))));
     return;
   }
   const who = new Map((editors.data ?? []).map((e) => [e.user_id, e.display_name]));
-  const badge = { INSERT: 'added', UPDATE: 'changed', DELETE: 'deleted' };
+  const badge = { INSERT: 'added', UPDATE: 'changed', DELETE: 'deleted' }; // css classes
   els.main.replaceChildren(h('section', { class: 'log-pane' },
-    h('h2', {}, 'Change log'),
-    h('p', { class: 'muted small' }, 'The latest 300 changes.'),
+    h('h2', {}, t('ed.log.title')),
+    h('p', { class: 'muted small' }, t('ed.log.latest')),
     log.data.length
       ? h('table', { class: 'list log' },
-        h('thead', {}, h('tr', {}, h('th', {}, 'When'), h('th', {}, 'Who'), h('th', {}, 'What'), h('th', {}, 'Details'))),
+        h('thead', {}, h('tr', {}, h('th', {}, t('ed.log.when')), h('th', {}, t('ed.log.who')), h('th', {}, t('ed.log.what')), h('th', {}, t('ed.log.details')))),
         h('tbody', {}, ...log.data.map((e) => h('tr', {},
-          h('td', { class: 'nowrap' }, new Date(e.changed_at).toLocaleString()),
-          h('td', {}, e.changed_by ? (who.get(e.changed_by) ?? 'unknown') : 'system'),
+          h('td', { class: 'nowrap' }, new Date(e.changed_at).toLocaleString(locale())),
+          h('td', {}, e.changed_by ? (who.get(e.changed_by) ?? t('ed.log.unknown')) : t('ed.log.system')),
           h('td', {},
-            h('span', { class: `badge ${badge[e.action]}` }, badge[e.action]), ' ',
+            h('span', { class: `badge ${badge[e.action]}` }, t(`ed.log.${e.action}`)), ' ',
             TABLE_LABELS[e.table_name] ?? e.table_name, ' ',
             h('b', {}, logTitle(e.table_name, e.new_data ?? e.old_data))),
           h('td', { class: 'details' }, ...logDetails(e))))))
-      : h('p', { class: 'muted' }, 'No changes yet.')));
+      : h('p', { class: 'muted' }, t('ed.log.none'))));
 }
 
 // =====================================================================
