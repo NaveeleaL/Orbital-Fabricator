@@ -4,6 +4,9 @@
 *.local
 .claude/
 
+# Team data exports (imported into the database, not kept in the repo)
+/SpaceGame_Crafting*.xlsx
+
 # Office lock files
 ~$*
 
