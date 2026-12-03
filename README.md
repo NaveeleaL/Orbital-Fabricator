@@ -1,0 +1,29 @@
+# Orbital Fabricator
+
+Crafting calculator for [SpaceGame](https://space-game.gg). Pick an item and an amount, and Orbital Fabricator tells you:
+
+- which base materials you need to mine, and how much,
+- which intermediate products (pre-crafts) to make, in which order,
+- where each step is smelted, refined or crafted,
+
+taking your ship, modules and (later) skills into account.
+
+> Fan project, not affiliated with the developers of SpaceGame. The game is in early alpha, so data may be incomplete or out of date.
+
+## How it works
+
+- **Frontend:** static HTML/CSS/JavaScript, hosted on GitHub Pages.
+- **Data:** [Supabase](https://supabase.com) (PostgreSQL). Everyone can read; only team members listed as editors can change data. Every change is logged.
+
+## Project structure
+
+| Path | Content |
+|---|---|
+| `js/config.js` | Public Supabase URL and publishable key |
+| `supabase/schema.sql` | Database schema, permissions and change log |
+| `DATA_FORMAT.md` | Spreadsheet format used for collecting data in game |
+| `OrbitalFabricator_Data.xlsx` | Empty spreadsheet template |
+
+## Security note
+
+Only the **publishable** Supabase key belongs in this repository. Never commit the secret / `service_role` key or the database password.
