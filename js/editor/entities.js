@@ -140,15 +140,13 @@ export const ENTITIES = {
     columns: [
       { label: 'ID', get: (r) => r.code },
       { label: 'Facility', get: (r) => nameOf('facilities', r.facility_id) },
-      { label: 'Yield', get: (r) => (r.yield_pct != null ? `${r.yield_pct} %` : ''), class: 'num' },
       { label: 'Inputs', get: (r) => lineSummary(r.id, 'IN'), class: 'wrap' },
       { label: 'Outputs', get: (r) => lineSummary(r.id, 'OUT'), class: 'wrap' },
     ],
     fields: [
       { f: 'code', label: 'Recipe ID', type: 'text', required: true, default: nextRecipeCode },
       { f: 'facility_id', label: 'Facility', type: 'ref', table: 'facilities', required: true },
-      { f: 'yield_pct', label: 'Yield %', type: 'number', required: true, positive: true, max: 100, default: 100, hint: 'Base yield of this recipe, without skills or upgrades.' },
-      { f: 'cost_credits', label: 'Cost (credits per run)', type: 'number', min: 0 },
+      { f: 'cost_credits', label: 'Cost (credits per run)', type: 'number', min: 0, hint: 'Fee the facility charges, if any.' },
       { f: 'duration_s', label: 'Duration (seconds per run)', type: 'number', min: 0 },
       { f: 'requirement', label: 'Requirement', type: 'text', hint: 'Blueprint, skill, reputation …' },
       { f: 'note', label: 'Note', type: 'textarea' },
@@ -156,8 +154,8 @@ export const ENTITIES = {
     children: [
       {
         table: 'recipe_lines', fk: 'recipe_id', key: ['id'],
-        label: 'Inputs & outputs (per ONE run, base values)',
-        help: 'Unknown amount? Enter ?. Drop chance is NOT the yield: only fill it in for outputs that drop randomly (e.g. from scrap). Empty = always.',
+        label: 'Inputs & outputs (per ONE run, as shown in game)',
+        help: 'Amounts exactly as the recipe shows them at this facility, without skill/upgrade bonuses. Unknown amount? Enter ?. Drop chance only for outputs that drop randomly (e.g. from scrap), empty = always.',
         sortKey: (l) => [l.direction === 'IN' ? 0 : 1, l.id],
         rowClass: (raw) => (raw.direction === 'IN' ? 'row-in' : 'row-out'),
         unique: ['direction', 'item_id'],
