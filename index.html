@@ -3,56 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Orbital Fabricator</title>
-  <style>
-    :root { color-scheme: dark; }
-    body {
-      margin: 0; min-height: 100vh; display: grid; grid-template-rows: auto 1fr;
-      font-family: system-ui, sans-serif; background: #0b1020; color: #dfe6f3;
-    }
-    header {
-      display: flex; align-items: center; justify-content: space-between;
-      height: 48px; padding: 0 1rem; background: #111a2d; border-bottom: 1px solid #24314d;
-    }
-    .brand { font-weight: 600; letter-spacing: .04em; }
-    .button {
-      padding: 6px 12px; color: #dfe6f3; text-decoration: none;
-      background: #172239; border: 1px solid #24314d; border-radius: 6px;
-    }
-    .button:hover { border-color: #4da3ff; }
-    main { display: grid; place-content: center; text-align: center; padding: 2rem; }
-    h1 { font-weight: 600; letter-spacing: .04em; margin: 0 0 .5rem; }
-    p { color: #8fa0bd; margin: .25rem 0; }
-    #status { margin-top: 1.5rem; font-size: .9rem; }
-    .ok { color: #6fd39a; } .err { color: #f08a8a; }
-  </style>
+  <title>Orbital Fabricator – SpaceGame crafting calculator</title>
+  <meta name="description" content="Crafting calculator for SpaceGame: materials to mine, crafting steps and where to craft them.">
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/calc.css">
 </head>
 <body>
-  <header>
+  <header class="topbar">
     <span class="brand">Orbital Fabricator</span>
+    <span class="muted small">Crafting calculator for SpaceGame · fan project</span>
+    <span class="spacer"></span>
     <a class="button" href="editor.html">Editor login</a>
   </header>
-  <main>
-    <h1>Orbital Fabricator</h1>
-    <p>Crafting calculator for SpaceGame – work in progress.</p>
-    <p id="status">Checking database connection …</p>
+  <main id="calc" class="calc">
+    <p class="muted">Loading data …</p>
   </main>
-  <script type="module">
-    import { SUPABASE_URL, SUPABASE_KEY } from './js/config.js';
-
-    const status = document.getElementById('status');
-    const get = (path) =>
-      fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: SUPABASE_KEY } })
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
-
-    try {
-      const [items, recipes] = await Promise.all([get('items?select=id'), get('recipes?select=id')]);
-      status.className = 'ok';
-      status.textContent = `Database connected · ${items.length} items · ${recipes.length} recipes`;
-    } catch (e) {
-      status.className = 'err';
-      status.textContent = `Database connection failed (${e.message})`;
-    }
-  </script>
+  <noscript>The calculator needs JavaScript.</noscript>
+  <script type="module" src="js/calc/app.js"></script>
 </body>
 </html>

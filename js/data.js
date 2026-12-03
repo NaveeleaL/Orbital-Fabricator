@@ -1,7 +1,7 @@
 // In-memory copy of all game data. The data set is small (hundreds to a few
 // thousand rows), so the editor simply loads everything and reloads the
 // affected tables after each save.
-import { supabase } from '../supabase.js';
+import { supabase } from './supabase.js';
 
 const PAGE = 1000; // PostgREST returns at most 1000 rows per request
 

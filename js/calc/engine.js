@@ -1,0 +1,263 @@
+// Crafting calculation. Pure functions, no DOM – everything the page shows
+// is derived from calculate().
+//
+// How it works
+//  1. Starting from the wanted items, follow the chosen recipe of every item
+//     down to items that are obtained (mined, bought, looted, or have no recipe).
+//  2. Order the items so that every item is handled after everything that
+//     consumes it, and (where possible) after the recipes that produce it as
+//     a by-product. Then the full demand of an item is known when it is handled.
+//  3. Walk that order: use left-overs first, otherwise run the item's recipe
+//     as often as needed (whole runs), add its inputs to the demand and its
+//     outputs (incl. by-products) to the left-over pool.
+
+const EPS = 1e-9;
+
+const add = (map, key, value) => map.set(key, (map.get(key) ?? 0) + value);
+
+export function buildIndex(db) {
+  const items = new Map(db.items.map((i) => [i.id, i]));
+  const facilities = new Map(db.facilities.map((f) => [f.id, f]));
+  const recipes = new Map(db.recipes.map((r) => [r.id, { ...r, ins: [], outs: [] }]));
+  for (const l of db.recipe_lines) {
+    const r = recipes.get(l.recipe_id);
+    if (r) (l.direction === 'IN' ? r.ins : r.outs).push(l);
+  }
+  const sorted = [...recipes.values()].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+  const producers = new Map();
+  for (const r of sorted) {
+    for (const o of r.outs) {
+      if (!producers.has(o.item_id)) producers.set(o.item_id, []);
+      const list = producers.get(o.item_id);
+      if (!list.includes(r)) list.push(r);
+    }
+  }
+  return { db, items, facilities, recipes, producers };
+}
+
+// ---------------------------------------------------------------------------
+// Ship, modules, skills → effects
+// ---------------------------------------------------------------------------
+
+export function activeEffects(idx, loadout) {
+  const { effects } = idx.db;
+  const out = [];
+  if (loadout.shipId != null) {
+    for (const e of effects) if (e.ship_id === loadout.shipId) out.push({ e, times: 1 });
+  }
+  for (const moduleId of Object.values(loadout.modules ?? {}).flat()) {
+    if (moduleId == null) continue;
+    for (const e of effects) if (e.module_id === moduleId) out.push({ e, times: 1 });
+  }
+  for (const [skillId, level] of Object.entries(loadout.skills ?? {})) {
+    if (!(level > 0)) continue;
+    for (const e of effects) if (e.skill_id === Number(skillId)) out.push({ e, times: e.per_level ? level : 1 });
+  }
+  return out;
+}
+
+function matches(e, ctx) {
+  if (e.target_category != null) return ctx.item?.category === e.target_category;
+  if (e.target_item_id != null) return ctx.item?.id === e.target_item_id;
+  if (e.target_facility_id != null) return ctx.facility?.id === e.target_facility_id;
+  if (e.target_facility_type != null) return ctx.facility?.type === e.target_facility_type;
+  return true;
+}
+
+// (base + fixed bonuses) × (1 + percent bonuses)
+export function applyStat(effects, stat, base, ctx = {}) {
+  let fixed = 0;
+  let pct = 0;
+  for (const { e, times } of effects) {
+    if (e.stat_key !== stat || !matches(e, ctx)) continue;
+    if (e.operation === 'add') fixed += e.value * times;
+    else pct += e.value * times;
+  }
+  return (base + fixed) * (1 + pct / 100);
+}
+
+export function shipStat(idx, shipId, key) {
+  const s = idx.db.ship_stats.find((x) => x.ship_id === shipId && x.stat_key === key);
+  return s ? s.value : null;
+}
+
+// ---------------------------------------------------------------------------
+// Routes
+// ---------------------------------------------------------------------------
+
+// routes: { [itemId]: recipeId | 'obtain' } – the user's choices
+export function routeFor(idx, routes, itemId) {
+  const options = idx.producers.get(itemId) ?? [];
+  const choice = routes[itemId];
+  if (choice === 'obtain') return null;
+  if (choice != null) {
+    const r = options.find((o) => o.id === choice);
+    if (r) return r;
+  }
+  // default: mined items are mined, everything else is crafted if possible …
+  if (!options.length || idx.items.get(itemId)?.source === 'Mining') return null;
+  // … preferably with a recipe the user picked for another item, so that
+  // e.g. choosing the refinery for Silicon also makes Oxygen there
+  const picked = new Set(Object.values(routes));
+  return options.find((o) => picked.has(o.id)) ?? options[0];
+}
+
+export function outputsPerRun(idx, recipe, effects, warnings = new Set()) {
+  const facility = idx.facilities.get(recipe.facility_id);
+  const out = new Map();
+  for (const o of recipe.outs) {
+    const item = idx.items.get(o.item_id);
+    if (o.amount == null) {
+      warnings.add(`${recipe.code}: the amount of ${item?.name} is still unknown (?).`);
+      continue;
+    }
+    let amount = applyStat(effects, 'processing_yield', o.amount, { item, facility });
+    if (o.chance != null) {
+      amount *= o.chance / 100;
+      warnings.add(`${recipe.code}: ${item?.name} only drops with ${o.chance} % chance – calculated with the average.`);
+    }
+    add(out, o.item_id, amount);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Main calculation
+// ---------------------------------------------------------------------------
+
+export function calculate(idx, { targets, routes = {}, effects = [] }) {
+  const warnings = new Set();
+  const name = (id) => idx.items.get(id)?.name ?? `#${id}`;
+
+  // 1. all items involved and their chosen recipe
+  const chosen = new Map();
+  const stack = targets.map((t) => t.itemId);
+  while (stack.length) {
+    const id = stack.pop();
+    if (chosen.has(id)) continue;
+    const r = routeFor(idx, routes, id);
+    chosen.set(id, r);
+    if (r) for (const l of r.ins) stack.push(l.item_id);
+  }
+
+  // 2. processing order
+  const nodes = [...chosen.keys()];
+  const consumes = [];
+  const byproducts = [];
+  for (const a of nodes) {
+    const r = chosen.get(a);
+    if (!r) continue;
+    for (const l of r.ins) if (l.item_id !== a) consumes.push([a, l.item_id]);
+    for (const o of r.outs) {
+      if (o.item_id !== a && chosen.has(o.item_id) && chosen.get(o.item_id) !== r) byproducts.push([a, o.item_id]);
+    }
+  }
+  const order = [];
+  const remaining = new Set(nodes);
+  let useByproducts = true;
+  while (remaining.size) {
+    const edges = useByproducts ? consumes.concat(byproducts) : consumes;
+    const blocked = new Set(edges.filter(([a, b]) => remaining.has(a) && remaining.has(b)).map(([, b]) => b));
+    const ready = [...remaining].filter((n) => !blocked.has(n));
+    if (ready.length) {
+      for (const n of ready) {
+        order.push(n);
+        remaining.delete(n);
+      }
+    } else if (useByproducts) {
+      useByproducts = false;
+    } else {
+      // items that need each other: obtain one of them instead of crafting it
+      const n = [...remaining][0];
+      chosen.set(n, null);
+      for (let i = consumes.length - 1; i >= 0; i--) if (consumes[i][0] === n) consumes.splice(i, 1);
+      warnings.add(`Recipe loop around ${name(n)}: it is treated as obtained instead of crafted.`);
+    }
+  }
+
+  // 3. walk the order
+  const demand = new Map();
+  for (const t of targets) add(demand, t.itemId, t.qty);
+  const pool = new Map();
+  const obtain = new Map();
+  const runs = new Map();
+  const stepOrder = [];
+  const perRun = new Map();
+  const done = new Set();
+
+  for (const x of order) {
+    done.add(x);
+    let need = demand.get(x) ?? 0;
+    if (need <= EPS) continue;
+    const have = pool.get(x) ?? 0;
+    const take = Math.min(have, need);
+    if (take > 0) {
+      pool.set(x, have - take);
+      need -= take;
+    }
+    if (need <= EPS) continue;
+
+    const r = chosen.get(x);
+    if (!r) {
+      add(obtain, x, need);
+      continue;
+    }
+    if (!perRun.has(r.id)) perRun.set(r.id, outputsPerRun(idx, r, effects, warnings));
+    const outs = perRun.get(r.id);
+    const per = outs.get(x) ?? 0;
+    if (!(per > EPS)) {
+      warnings.add(`${r.code} gives no known amount of ${name(x)} – it is listed as obtained instead.`);
+      add(obtain, x, need);
+      continue;
+    }
+    const n = Math.ceil(need / per - 1e-9);
+    if (!runs.has(r.id)) stepOrder.push(r.id);
+    add(runs, r.id, n);
+    for (const l of r.ins) {
+      if (l.amount == null) {
+        warnings.add(`${r.code}: the amount of ${name(l.item_id)} is still unknown (?).`);
+        continue;
+      }
+      if (done.has(l.item_id)) {
+        // only happens with recipe loops
+        add(obtain, l.item_id, l.amount * n);
+        continue;
+      }
+      add(demand, l.item_id, l.amount * n);
+    }
+    for (const [o, amount] of outs) add(pool, o, amount * n);
+    add(pool, x, -need);
+  }
+
+  // 4. results
+  const steps = stepOrder.reverse().map((id) => {
+    const r = idx.recipes.get(id);
+    const n = runs.get(id);
+    const facility = idx.facilities.get(r.facility_id);
+    const seconds = r.duration_s != null ? applyStat(effects, 'processing_time', r.duration_s, { facility }) * n : null;
+    return {
+      recipe: r,
+      facility,
+      runs: n,
+      forItems: [...chosen].filter(([, rr]) => rr === r).map(([itemId]) => itemId).filter((i) => (demand.get(i) ?? 0) > EPS),
+      ins: r.ins.map((l) => ({ itemId: l.item_id, qty: l.amount == null ? null : l.amount * n })),
+      outs: [...perRun.get(id)].map(([itemId, a]) => ({ itemId, qty: a * n })),
+      credits: (r.cost_credits ?? 0) * n,
+      seconds,
+    };
+  });
+
+  const surplus = [...pool].filter(([, v]) => v > 1e-6).map(([itemId, qty]) => ({ itemId, qty }));
+
+  return {
+    chosen,
+    obtain: [...obtain].map(([itemId, qty]) => ({ itemId, qty })),
+    steps,
+    surplus,
+    warnings: [...warnings],
+    totals: {
+      credits: steps.reduce((s, x) => s + x.credits, 0),
+      seconds: steps.some((x) => x.seconds == null) ? null : steps.reduce((s, x) => s + x.seconds, 0),
+    },
+  };
+}

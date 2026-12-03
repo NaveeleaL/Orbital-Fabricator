@@ -19,8 +19,10 @@ taking your ship, modules and (later) skills into account.
 
 | Path | Content |
 |---|---|
-| `index.html` | Calculator (work in progress) |
+| `index.html`, `js/calc/` | Calculator; `js/calc/engine.js` holds the calculation itself |
 | `editor.html`, `js/editor/` | Data editor for the team (login required) |
+| `js/data.js`, `js/dom.js`, `css/common.css` | Shared by calculator and editor |
+| `tools/import_spreadsheet.py` | Turns the team spreadsheet into a SQL import (`supabase/import/`) |
 | `js/config.js` | Public Supabase URL and publishable key |
 | `supabase/schema.sql` | Database schema, permissions and change log (run once) |
 | `supabase/migrations/` | Later database changes, run in numeric order |

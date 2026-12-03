@@ -3,7 +3,7 @@
 //
 // Field types: text, textarea, number, select, ref (link to another table
 // by name), checkbox, target (effect target, spans 4 columns).
-import { db, nameOf, byId } from './data.js';
+import { db, nameOf, byId } from '../data.js';
 
 const names = (table) => () => db[table].map((r) => r.name);
 const nextSort = (table) => () => Math.max(0, ...db[table].map((r) => r.sort ?? 0)) + 1;

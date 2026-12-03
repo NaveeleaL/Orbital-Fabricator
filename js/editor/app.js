@@ -1,6 +1,6 @@
 import { supabase } from '../supabase.js';
-import { h, toast } from './dom.js';
-import { db, load, nameOf } from './data.js';
+import { h, toast } from '../dom.js';
+import { db, load, nameOf } from '../data.js';
 import { ENTITIES, NAV, TABLE_LABELS } from './entities.js';
 import {
   TARGET_KINDS, toRawAll, defaultsRaw, buildPayload, diff, keyObj, keyStr, friendlyError,

@@ -1,7 +1,7 @@
 // Conversion between database rows and the raw values shown in form inputs,
 // plus validation. Raw values are what the user types: strings for text,
 // numbers and references (by name), booleans for checkboxes.
-import { nameOf, findByName } from './data.js';
+import { nameOf, findByName } from '../data.js';
 
 export const TARGET_KINDS = [
   { kind: '', label: '— everything —' },
