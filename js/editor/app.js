@@ -14,12 +14,6 @@ const els = {};
 // Auth
 // =====================================================================
 async function start() {
-  // editor.html?preview → browse without login (read-only, saving fails with a permission error)
-  if (new URLSearchParams(location.search).has('preview')) {
-    state.user = { email: 'preview' };
-    await openEditor({ display_name: 'Preview · read-only' });
-    return;
-  }
   const { data: { session } } = await supabase.auth.getSession();
   if (session) await enter(session.user);
   else showLogin();

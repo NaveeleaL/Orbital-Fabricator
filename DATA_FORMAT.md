@@ -47,6 +47,8 @@ One entry per process (header data).
 |---|---|---|---|
 | `Recipe ID` | ✅ | Unique number, just count up | `R001` |
 | `Facility` | ✅ | Name from the `Facilities` tab | `On Board Smelter` |
+| `Yield %` | ✅ | How much of the material this recipe recovers, as shown in game, **without** skill/upgrade bonuses. Not a chance! | `70` |
+| `Cost` | – | Credits per run, if the facility charges a fee | `50` |
 | `Duration` | – | Duration of one run in seconds | `60` |
 | `Requirement` | – | Blueprint, skill, reputation etc., if needed | |
 | `Note` | – | | |
@@ -62,8 +64,8 @@ The inputs and outputs of the recipes, **one row per item**.
 | `Recipe ID` | ✅ | Reference to the `Recipes` tab | `R001` |
 | `Direction` | ✅ | `IN` (consumed) or `OUT` (produced) | `IN` |
 | `Item` | ✅ | Name from the `Items` tab | `Silicate Rock` |
-| `Amount` | ✅ | Amount per **one** run | `100` |
-| `Chance` | – | Only for random outputs: probability in %. Empty = always (100 %) | `25` |
+| `Amount` | ✅ | Amount per **one** run, exactly as the game shows it | `100` |
+| `Chance` | – | **Drop chance**, only for outputs that drop randomly (e.g. from scrap). Empty = always. This is **not** the yield – the yield goes into the `Recipes` tab. | `25` |
 
 ---
 
@@ -71,12 +73,12 @@ The inputs and outputs of the recipes, **one row per item**.
 
 **Recipes**
 
-| Recipe ID | Facility | Duration | Requirement | Note |
-|---|---|---|---|---|
-| R001 | On Board Smelter | 60 | | |
-| R002 | Refinery | 120 | | |
-| R003 | Refinery | 90 | | Large Scrap Parts, route 1 |
-| R004 | Scrap Processor | 60 | | Large Scrap Parts, route 2 |
+| Recipe ID | Facility | Yield % | Cost | Duration | Requirement | Note |
+|---|---|---|---|---|---|---|
+| R001 | On Board Smelter | 70 | | 60 | | |
+| R002 | Refinery | 90 | 50 | 120 | | |
+| R003 | Refinery | 90 | 50 | 90 | | Large Scrap Parts, route 1 |
+| R004 | Scrap Processor | 100 | | 60 | | Large Scrap Parts, route 2 |
 
 **Recipe Lines**
 
@@ -99,6 +101,8 @@ The inputs and outputs of the recipes, **one row per item**.
 
 So there are three ways to get `Iron`: R002, R003 and R004. The calculator shows the alternatives and lets you pick one.
 
+The same process at a different facility is a separate recipe with its own yield, e.g. smelting Silicate Rock in the On Board Smelter (70 %) and in a station refinery for a fee (90 %).
+
 ---
 
 ## Rules & Tips
@@ -112,4 +116,4 @@ So there are three ways to get `Iron`: R002, R003 and R004. The calculator shows
 
 ## Export
 
-In Google Sheets: **File → Download → Microsoft Excel (.xlsx)** and put the file into the project folder. It will then be turned into `data/items.json` for the website.
+In Google Sheets: **File → Download → Microsoft Excel (.xlsx)** and put the file into the project folder. It is then imported once into the database. After that, all data is maintained in the web editor.

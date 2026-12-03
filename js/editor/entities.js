@@ -140,12 +140,15 @@ export const ENTITIES = {
     columns: [
       { label: 'ID', get: (r) => r.code },
       { label: 'Facility', get: (r) => nameOf('facilities', r.facility_id) },
+      { label: 'Yield', get: (r) => (r.yield_pct != null ? `${r.yield_pct} %` : ''), class: 'num' },
       { label: 'Inputs', get: (r) => lineSummary(r.id, 'IN'), class: 'wrap' },
       { label: 'Outputs', get: (r) => lineSummary(r.id, 'OUT'), class: 'wrap' },
     ],
     fields: [
       { f: 'code', label: 'Recipe ID', type: 'text', required: true, default: nextRecipeCode },
       { f: 'facility_id', label: 'Facility', type: 'ref', table: 'facilities', required: true },
+      { f: 'yield_pct', label: 'Yield %', type: 'number', required: true, positive: true, max: 100, default: 100, hint: 'Base yield of this recipe, without skills or upgrades.' },
+      { f: 'cost_credits', label: 'Cost (credits per run)', type: 'number', min: 0 },
       { f: 'duration_s', label: 'Duration (seconds per run)', type: 'number', min: 0 },
       { f: 'requirement', label: 'Requirement', type: 'text', hint: 'Blueprint, skill, reputation …' },
       { f: 'note', label: 'Note', type: 'textarea' },
@@ -154,7 +157,7 @@ export const ENTITIES = {
       {
         table: 'recipe_lines', fk: 'recipe_id', key: ['id'],
         label: 'Inputs & outputs (per ONE run, base values)',
-        help: 'Unknown amount? Enter ?. Chance only for random outputs, empty = always.',
+        help: 'Unknown amount? Enter ?. Drop chance is NOT the yield: only fill it in for outputs that drop randomly (e.g. from scrap). Empty = always.',
         sortKey: (l) => [l.direction === 'IN' ? 0 : 1, l.id],
         rowClass: (raw) => (raw.direction === 'IN' ? 'row-in' : 'row-out'),
         unique: ['direction', 'item_id'],
@@ -163,7 +166,7 @@ export const ENTITIES = {
           { f: 'direction', label: 'Direction', type: 'select', required: true, options: () => [{ value: 'IN', label: 'IN' }, { value: 'OUT', label: 'OUT' }] },
           { f: 'item_id', label: 'Item', type: 'ref', table: 'items', required: true },
           { f: 'amount', label: 'Amount', type: 'number', required: true, allowUnknown: true, positive: true },
-          { f: 'chance', label: 'Chance %', type: 'number', positive: true, max: 100 },
+          { f: 'chance', label: 'Drop chance %', type: 'number', positive: true, max: 100 },
         ],
         add: [
           { label: '+ Input', defaults: { direction: 'IN' } },
@@ -177,7 +180,7 @@ export const ENTITIES = {
       if (!lines.some((l) => l.direction === 'IN')) errors.push('A recipe needs at least one input.');
       if (!lines.some((l) => l.direction === 'OUT')) errors.push('A recipe needs at least one output.');
       lines.forEach((l, i) => {
-        if (l.direction === 'IN' && l.chance != null) errors.push(`Row ${i + 1}: chance is only allowed for outputs.`);
+        if (l.direction === 'IN' && l.chance != null) errors.push(`Row ${i + 1}: drop chance is only allowed for outputs.`);
       });
     },
     deleteWarning: (r) => `Its ${linesOf(r.id).length} input/output lines are deleted too.`,
