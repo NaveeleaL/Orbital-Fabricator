@@ -15,6 +15,9 @@ const els = {};
 const fmt = (n) => (n == null ? '?' : Number(n.toFixed(2)).toLocaleString(locale(), { maximumFractionDigits: 2 }));
 const itemName = (id) => (idx.items.has(id) ? tName(idx.items.get(id)) : `#${id}`);
 const byName = (a, b) => tName(a).localeCompare(tName(b), locale());
+// recipes: the recipe ID is the English name, name_de the German one
+const recipeName = (r) => (r ? tName({ name: r.code, name_de: r.name_de }) : '?');
+const recipeByCode = (code) => [...idx.recipes.values()].find((r) => r.code === code);
 const lookupName = (table, value) => tName(db[table].find((r) => r.name === value) ?? { name: value });
 
 // items can be searched by their English and their translated name
@@ -198,7 +201,7 @@ function loadout() {
 }
 
 function warningText({ key, params }) {
-  return t(key, { ...params, item: params.itemId != null ? itemName(params.itemId) : undefined, chance: params.chance != null ? fmt(params.chance) : undefined });
+  return t(key, { ...params, recipe: params.recipe != null ? (recipeByCode(params.recipe) ? recipeName(recipeByCode(params.recipe)) : params.recipe) : undefined, item: params.itemId != null ? itemName(params.itemId) : undefined, chance: params.chance != null ? fmt(params.chance) : undefined });
 }
 
 function renderResults() {
@@ -302,7 +305,7 @@ function renderSteps(result) {
         h('b', {}, s.facility ? tName(s.facility) : '?'),
         h('span', { class: 'muted small' }, [s.facility?.place && lookupName('facility_places', s.facility.place), s.facility?.locations !== s.facility?.place && s.facility?.locations].filter(Boolean).join(' · ')),
         h('span', { class: 'spacer' }),
-        h('span', { class: 'runs' }, `${s.runs}× ${s.recipe.code}`)),
+        h('span', { class: 'runs' }, `${s.runs}× ${recipeName(s.recipe)}`)),
       h('div', { class: 'io' }, h('span', { class: 'io-in' }, t('craft.in')), h('span', {}, ...lineList(s.ins))),
       h('div', { class: 'io' }, h('span', { class: 'io-out' }, t('craft.out')), h('span', {}, ...lineList(s.outs))),
       (s.credits || s.seconds != null)
@@ -325,7 +328,7 @@ function renderRoutes(result) {
         const fac = idx.facilities.get(r.facility_id);
         const out = r.outs.find((o) => o.item_id === id);
         const cost = r.cost_credits ? `, ${fmt(r.cost_credits)} cr` : '';
-        return h('option', { value: String(r.id) }, `${r.code} · ${fac ? tName(fac) : '?'} (${t('routes.perRun', { amount: fmt(out?.amount) })}${cost})`);
+        return h('option', { value: String(r.id) }, `${recipeName(r)} · ${fac ? tName(fac) : '?'} (${t('routes.perRun', { amount: fmt(out?.amount) })}${cost})`);
       });
       return h('label', { class: 'route-row' },
         h('span', {}, tName(item)),
