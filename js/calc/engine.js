@@ -105,9 +105,52 @@ export function routeFor(idx, routes, itemId) {
   // default: mined items are mined, everything else is crafted if possible …
   if (!options.length || idx.items.get(itemId)?.source === 'Mining') return null;
   // … preferably with a recipe the user picked for another item, so that
-  // e.g. choosing the refinery for Silicon also makes Oxygen there
+  // e.g. choosing the refinery for Silicon also makes Oxygen there …
   const picked = new Set(Object.values(routes));
-  return options.find((o) => picked.has(o.id)) ?? options[0];
+  const mine = options.find((o) => picked.has(o.id));
+  if (mine) return mine;
+  // … otherwise with the most "normal" recipe (see defaultRank)
+  return [...options].sort((a, b) => compareRank(defaultRank(idx, a), defaultRank(idx, b)))[0];
+}
+
+// How hard it is to get an item without luck: mined 0, bought 1, salvaged 2,
+// looted / unknown 3. A craftable item counts as its easiest recipe's
+// hardest input, e.g. Iron from mined ore = 0, Alien Metal Shards (bought,
+// or sorted from looted shards) = 1.
+const SOURCE_EFFORT = { Mining: 0, Buy: 1, Salvage: 2 };
+
+function inputEffort(idx, itemId, visiting = new Set()) {
+  idx.effort ??= new Map();
+  if (idx.effort.has(itemId)) return idx.effort.get(itemId);
+  const item = idx.items.get(itemId);
+  let best = SOURCE_EFFORT[item?.source] ?? 3;
+  if (best > 0 && !visiting.has(itemId)) {
+    visiting.add(itemId);
+    for (const r of idx.producers.get(itemId) ?? []) {
+      best = Math.min(best, Math.max(0, ...r.ins.map((l) => inputEffort(idx, l.item_id, visiting))));
+    }
+    visiting.delete(itemId);
+  }
+  if (!visiting.size) idx.effort.set(itemId, best); // only cache results not cut short by a loop
+  return best;
+}
+
+// Default recipe choice, best first:
+//  1. inputs you can get reliably (mine / craft) before bought, salvaged, looted ones
+//  2. dedicated recipes (few outputs) before dismantling / by-product recipes
+//  3. cheaper (credits per run)
+//  4. recipe ID
+function defaultRank(idx, r) {
+  return [
+    Math.max(0, ...r.ins.map((l) => inputEffort(idx, l.item_id))),
+    r.outs.length,
+    r.cost_credits ?? 0,
+  ];
+}
+
+function compareRank(a, b) {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return 0; // stable sort keeps recipe-ID order
 }
 
 export function outputsPerRun(idx, recipe, effects, warnings = new Warnings()) {
