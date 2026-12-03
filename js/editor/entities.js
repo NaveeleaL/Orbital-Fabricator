@@ -135,6 +135,7 @@ export function buildEntities() {
         { f: 'category', label: t('ed.f.category'), type: 'select', required: true, options: names('item_categories') },
         { f: 'source', label: t('ed.f.source'), type: 'select', options: names('item_sources'), empty: t('ed.f.sourceEmpty'), hint: t('ed.f.sourceHint') },
         { f: 'location', label: t('ed.f.location'), type: 'text', hint: t('ed.f.locationHint') },
+        { f: 'location_de', label: t('ed.f.locationDe'), type: 'text', hint: t('ed.f.locationDeHint') },
         { f: 'volume', label: t('ed.f.volume'), type: 'number', min: 0 },
         noteField,
       ],

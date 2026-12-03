@@ -181,6 +181,8 @@ export default {
   'ed.f.sourceHint': 'Wie man es ohne Herstellen bekommt. Abbau (Mining) = Grundmaterial.',
   'ed.f.location': 'Fundort',
   'ed.f.locationHint': 'Wo es abgebaut oder gefunden wird.',
+  'ed.f.locationDe': 'Fundort (Deutsch)',
+  'ed.f.locationDeHint': 'Wird angezeigt, wenn die Seite auf Deutsch steht. Leer = englischer Fundort.',
   'ed.f.volume': 'Volumen (m³ pro Stück)',
   'ed.f.note': 'Notiz',
   'ed.f.recipeId': 'Rezept-ID',

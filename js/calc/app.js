@@ -259,7 +259,7 @@ function renderObtain(result, effects) {
           h('td', {}, tName(item)),
           h('td', { class: 'num' }, fmt(r.qty)),
           h('td', {}, h('span', { class: `badge src-${(item.source ?? 'none').toLowerCase()}` }, sourceLabel(item))),
-          h('td', { class: 'muted small' }, item.location ?? ''),
+          h('td', { class: 'muted small' }, tName({ name: item.location ?? '', name_de: item.location_de })),
           h('td', { class: 'num muted' }, item.volume != null ? `${fmt(item.volume * r.qty)} m³` : '?'));
       }))),
   ];

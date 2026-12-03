@@ -184,6 +184,8 @@ export default {
   'ed.f.sourceHint': 'How to get it without crafting. Mining = base material.',
   'ed.f.location': 'Location',
   'ed.f.locationHint': 'Where it is mined or found.',
+  'ed.f.locationDe': 'German location',
+  'ed.f.locationDeHint': 'Shown when the page is set to German. Empty = English location is shown.',
   'ed.f.volume': 'Volume (m³ per unit)',
   'ed.f.note': 'Note',
   'ed.f.recipeId': 'Recipe ID',
