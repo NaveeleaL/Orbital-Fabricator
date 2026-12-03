@@ -128,6 +128,12 @@ a.button {
 
 a.button:hover { border-color: var(--accent); }
 
+select.lang-select { width: auto; padding: 5px 6px; }
+
+@media (max-width: 640px) {
+  .topbar .subtitle { display: none; }
+}
+
 /* ---------- tables ---------- */
 table { width: 100%; border-collapse: collapse; }
 td.num, th.num { text-align: right; }

@@ -7,6 +7,9 @@ import { db, nameOf, byId } from '../data.js';
 
 const names = (table) => () => db[table].map((r) => r.name);
 const nextSort = (table) => () => Math.max(0, ...db[table].map((r) => r.sort ?? 0)) + 1;
+// German display name, shown on the German page instead of the English name
+const nameDe = { f: 'name_de', label: 'German name', type: 'text', hint: 'Shown when the page is set to German. Empty = English name is shown.' };
+
 const signed = (v) => (v >= 0 ? `+${v}` : `${v}`);
 
 export function nextRecipeCode() {
@@ -87,6 +90,7 @@ function lookup(table, label, singular, info) {
     ],
     fields: [
       { f: 'name', label: 'Name', type: 'text', required: true },
+      nameDe,
       { f: 'sort', label: 'Sort order', type: 'number', required: true, int: true, default: nextSort(table), hint: 'Lower numbers appear first in dropdowns.' },
     ],
   };
@@ -102,12 +106,14 @@ export const ENTITIES = {
     sortKey: (r) => r.name,
     columns: [
       { label: 'Name', get: (r) => r.name },
+      { label: 'German', get: (r) => r.name_de ?? '' },
       { label: 'Category', get: (r) => r.category },
       { label: 'Source', get: (r) => r.source ?? '' },
       { label: 'Location', get: (r) => r.location ?? '' },
     ],
     fields: [
-      { f: 'name', label: 'Name', type: 'text', required: true, hint: 'Exact in-game name.' },
+      { f: 'name', label: 'Name', type: 'text', required: true, hint: 'Exact in-game name (English).' },
+      nameDe,
       { f: 'category', label: 'Category', type: 'select', required: true, options: names('item_categories') },
       { f: 'source', label: 'Source', type: 'select', options: names('item_sources'), empty: '— craftable only —', hint: 'How to get it without crafting. Mining = base material.' },
       { f: 'location', label: 'Location', type: 'text', hint: 'Where it is mined or found.' },
@@ -197,6 +203,7 @@ export const ENTITIES = {
     ],
     fields: [
       { f: 'name', label: 'Name', type: 'text', required: true },
+      nameDe,
       { f: 'type', label: 'Type', type: 'select', required: true, options: names('facility_types') },
       { f: 'place', label: 'Place', type: 'select', required: true, options: names('facility_places') },
       { f: 'locations', label: 'Locations', type: 'text', hint: 'Stations / systems, separate with ;' },
@@ -223,6 +230,7 @@ export const ENTITIES = {
     ],
     fields: [
       { f: 'name', label: 'Name', type: 'text', required: true },
+      nameDe,
       { f: 'ship_class', label: 'Class', type: 'text' },
       { f: 'note', label: 'Note', type: 'textarea' },
     ],
@@ -265,6 +273,7 @@ export const ENTITIES = {
     ],
     fields: [
       { f: 'name', label: 'Name', type: 'text', required: true },
+      nameDe,
       { f: 'slot_type', label: 'Slot type', type: 'select', options: names('slot_types') },
       { f: 'note', label: 'Note', type: 'textarea' },
     ],
@@ -284,6 +293,7 @@ export const ENTITIES = {
     ],
     fields: [
       { f: 'name', label: 'Name', type: 'text', required: true },
+      nameDe,
       { f: 'max_level', label: 'Max level', type: 'number', int: true, min: 1 },
       { f: 'note', label: 'Note', type: 'textarea' },
     ],
@@ -311,6 +321,7 @@ export const ENTITIES = {
     ],
     fields: [
       { f: 'name', label: 'Name', type: 'text', required: true },
+      nameDe,
       { f: 'key', label: 'Key', type: 'text', required: true, pattern: /^[a-z][a-z0-9_]*$/, patternHelp: 'only lowercase letters, digits and _ (e.g. cargo_capacity).' },
       { f: 'unit', label: 'Unit', type: 'text' },
       { f: 'description', label: 'Description', type: 'textarea' },

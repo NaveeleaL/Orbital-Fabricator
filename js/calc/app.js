@@ -1,5 +1,6 @@
 import { h } from '../dom.js';
-import { db, load, findByName } from '../data.js';
+import { db, load } from '../data.js';
+import { t, tName, locale, onLangChange, languageSelect, translatePage } from '../i18n.js';
 import { buildIndex, activeEffects, applyStat, shipStat, calculate } from './engine.js';
 
 const STORE_KEY = 'orbital-fabricator:calc:v1';
@@ -11,8 +12,19 @@ const els = {};
 // ---------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------
-const fmt = (n) => (n == null ? '?' : Number(n.toFixed(2)).toLocaleString('en-US', { maximumFractionDigits: 2 }));
-const itemName = (id) => idx.items.get(id)?.name ?? `#${id}`;
+const fmt = (n) => (n == null ? '?' : Number(n.toFixed(2)).toLocaleString(locale(), { maximumFractionDigits: 2 }));
+const itemName = (id) => (idx.items.has(id) ? tName(idx.items.get(id)) : `#${id}`);
+const byName = (a, b) => tName(a).localeCompare(tName(b), locale());
+const lookupName = (table, value) => tName(db[table].find((r) => r.name === value) ?? { name: value });
+
+// items can be searched by their English and their translated name
+function findItem(text) {
+  const s = String(text).trim().toLowerCase();
+  if (!s) return null;
+  return db.items.find((i) => tName(i).toLowerCase() === s)
+    ?? db.items.find((i) => i.name.toLowerCase() === s || String(i.name_de ?? '').trim().toLowerCase() === s)
+    ?? null;
+}
 
 function fmtTime(seconds) {
   if (seconds == null) return null;
@@ -36,7 +48,7 @@ function restore() {
     /* ignore broken storage */
   }
   // drop references to things that no longer exist
-  state.targets = state.targets.filter((t) => idx.items.has(t.itemId));
+  state.targets = state.targets.filter((x) => idx.items.has(x.itemId));
   if (state.shipId != null && !db.ships.some((s) => s.id === state.shipId)) state.shipId = null;
 }
 
@@ -48,24 +60,28 @@ function update() {
 // ---------------------------------------------------------------------------
 // left side: what to build, ship
 // ---------------------------------------------------------------------------
+function renderDatalist() {
+  els.datalist.replaceChildren(...[...db.items].sort(byName).map((i) => h('option', { value: tName(i) })));
+}
+
 function renderTargets() {
-  const input = h('input', { type: 'text', list: 'dl-items', placeholder: 'Item, e.g. Silicon', class: 'ref' });
+  const input = h('input', { type: 'text', list: 'dl-items', placeholder: t('targets.placeholder'), class: 'ref' });
   const qty = h('input', { type: 'text', inputmode: 'numeric', value: '1', class: 'num qty' });
   const msg = h('p', { class: 'error small' });
   const addTarget = (e) => {
     e.preventDefault();
     msg.textContent = '';
-    const item = findByName('items', input.value);
+    const item = findItem(input.value);
     const n = Number(String(qty.value).replace(',', '.'));
     if (!item) {
-      msg.textContent = input.value.trim() ? `"${input.value.trim()}" is not a known item.` : 'Choose an item.';
+      msg.textContent = input.value.trim() ? t('targets.unknownItem', { name: input.value.trim() }) : t('targets.chooseItem');
       return;
     }
     if (!(n > 0)) {
-      msg.textContent = 'Enter an amount greater than 0.';
+      msg.textContent = t('targets.badAmount');
       return;
     }
-    const existing = state.targets.find((t) => t.itemId === item.id);
+    const existing = state.targets.find((x) => x.itemId === item.id);
     if (existing) existing.qty += n;
     else state.targets.push({ itemId: item.id, qty: n });
     input.value = '';
@@ -76,8 +92,8 @@ function renderTargets() {
   };
   els.targetList = h('div', { class: 'targets' });
   els.targets.replaceChildren(
-    h('h2', {}, 'What do you want to make?'),
-    h('form', { class: 'add-row', onsubmit: addTarget }, input, qty, h('button', { type: 'submit', class: 'primary' }, 'Add')),
+    h('h2', {}, t('targets.title')),
+    h('form', { class: 'add-row', onsubmit: addTarget }, input, qty, h('button', { type: 'submit', class: 'primary' }, t('targets.add'))),
     msg,
     els.targetList,
   );
@@ -86,28 +102,28 @@ function renderTargets() {
 
 function renderTargetList() {
   if (!state.targets.length) {
-    els.targetList.replaceChildren(h('p', { class: 'muted small' }, 'Nothing selected yet.'));
+    els.targetList.replaceChildren(h('p', { class: 'muted small' }, t('targets.none')));
     return;
   }
-  els.targetList.replaceChildren(...state.targets.map((t) => h('div', { class: 'target-row' },
-    h('span', { class: 'grow' }, itemName(t.itemId)),
+  els.targetList.replaceChildren(...state.targets.map((x) => h('div', { class: 'target-row' },
+    h('span', { class: 'grow' }, itemName(x.itemId)),
     h('input', {
       type: 'text',
       inputmode: 'numeric',
       class: 'num qty',
-      value: String(t.qty),
+      value: String(x.qty),
       onchange: (e) => {
         const n = Number(String(e.target.value).replace(',', '.'));
-        if (n > 0) t.qty = n;
-        e.target.value = String(t.qty);
+        if (n > 0) x.qty = n;
+        e.target.value = String(x.qty);
         update();
       },
     }),
     h('button', {
       class: 'ghost small',
-      title: 'Remove',
+      title: t('targets.remove'),
       onclick: () => {
-        state.targets = state.targets.filter((x) => x !== t);
+        state.targets = state.targets.filter((y) => y !== x);
         renderTargetList();
         update();
       },
@@ -115,11 +131,11 @@ function renderTargetList() {
 }
 
 function moduleOptions(slotType) {
-  return db.modules.filter((m) => m.slot_type === slotType).sort((a, b) => a.name.localeCompare(b.name));
+  return db.modules.filter((m) => m.slot_type === slotType).sort(byName);
 }
 
 function renderShip() {
-  const ships = [...db.ships].sort((a, b) => a.name.localeCompare(b.name));
+  const ships = [...db.ships].sort(byName);
   const shipSelect = h('select', {
     value: state.shipId != null ? String(state.shipId) : '',
     onchange: (e) => {
@@ -128,14 +144,14 @@ function renderShip() {
       renderShip();
       update();
     },
-  }, h('option', { value: '' }, '— no ship selected —'), ...ships.map((s) => h('option', { value: String(s.id) }, s.name)));
+  }, h('option', { value: '' }, t('ship.none')), ...ships.map((s) => h('option', { value: String(s.id) }, tName(s))));
 
-  const parts = [h('h2', {}, 'Your ship'), shipSelect];
+  const parts = [h('h2', {}, t('ship.title')), shipSelect];
 
   if (state.shipId != null) {
     const cargo = shipStat(idx, state.shipId, 'cargo_capacity');
-    if (cargo != null) parts.push(h('p', { class: 'muted small' }, `Base cargo hold: ${fmt(cargo)} m³`));
-    const slotSort = (t) => db.slot_types.find((x) => x.name === t)?.sort ?? 99;
+    if (cargo != null) parts.push(h('p', { class: 'muted small' }, t('ship.baseCargo', { value: fmt(cargo) })));
+    const slotSort = (type) => db.slot_types.find((x) => x.name === type)?.sort ?? 99;
     const slots = db.ship_slots
       .filter((s) => s.ship_id === state.shipId && s.count > 0)
       .sort((a, b) => slotSort(a.slot_type) - slotSort(b.slot_type));
@@ -144,23 +160,23 @@ function renderShip() {
       fitted.length = slot.count;
       const options = moduleOptions(slot.slot_type);
       parts.push(h('div', { class: 'slot-group' },
-        h('h3', {}, `${slot.slot_type} slots (${slot.count})`),
+        h('h3', {}, t('ship.slots', { slot: lookupName('slot_types', slot.slot_type), n: slot.count })),
         ...Array.from({ length: slot.count }, (_, i) => h('select', {
           value: fitted[i] != null ? String(fitted[i]) : '',
           onchange: (e) => {
             fitted[i] = e.target.value ? Number(e.target.value) : null;
             update();
           },
-        }, h('option', { value: '' }, '— empty —'), ...options.map((m) => h('option', { value: String(m.id) }, m.name))))));
+        }, h('option', { value: '' }, t('ship.emptySlot')), ...options.map((m) => h('option', { value: String(m.id) }, tName(m)))))));
     }
-    parts.push(h('p', { class: 'muted small' }, 'Only modules with entered effects change the result.'));
+    parts.push(h('p', { class: 'muted small' }, t('ship.effectsNote')));
   }
 
   if (db.skills.length) {
-    parts.push(h('h2', {}, 'Your skills'));
-    for (const s of [...db.skills].sort((a, b) => a.name.localeCompare(b.name))) {
+    parts.push(h('h2', {}, t('skills.title')));
+    for (const s of [...db.skills].sort(byName)) {
       parts.push(h('label', { class: 'skill-row' },
-        h('span', { class: 'grow' }, s.name),
+        h('span', { class: 'grow' }, tName(s)),
         h('input', {
           type: 'number', min: 0, max: s.max_level ?? undefined, class: 'num qty',
           value: String(state.skills[s.id] ?? 0),
@@ -181,12 +197,16 @@ function loadout() {
   return { shipId: state.shipId, modules: state.modules, skills: state.skills };
 }
 
+function warningText({ key, params }) {
+  return t(key, { ...params, item: params.itemId != null ? itemName(params.itemId) : undefined, chance: params.chance != null ? fmt(params.chance) : undefined });
+}
+
 function renderResults() {
   if (!state.targets.length) {
     els.results.replaceChildren(h('div', { class: 'empty' },
       h('h2', {}, 'Orbital Fabricator'),
-      h('p', { class: 'muted' }, 'Choose on the left what you want to make. You get the materials to mine or buy, every crafting step in order, and where to do it.'),
-      h('p', { class: 'muted small' }, `${db.items.length} items · ${db.recipes.length} recipes in the database`)));
+      h('p', { class: 'muted' }, t('intro.text')),
+      h('p', { class: 'muted small' }, t('intro.stats', { items: db.items.length, recipes: db.recipes.length }))));
     return;
   }
 
@@ -194,7 +214,7 @@ function renderResults() {
   const result = calculate(idx, { targets: state.targets, routes: state.routes, effects });
 
   els.results.replaceChildren(...[
-    result.warnings.length ? h('div', { class: 'warnings' }, h('ul', {}, ...result.warnings.map((w) => h('li', {}, w)))) : null,
+    result.warnings.length ? h('div', { class: 'warnings' }, h('ul', {}, ...result.warnings.map((w) => h('li', {}, warningText(w))))) : null,
     renderObtain(result, effects),
     renderSteps(result),
     renderRoutes(result),
@@ -203,8 +223,8 @@ function renderResults() {
 }
 
 function sourceLabel(item) {
-  if (!item?.source) return 'No recipe yet';
-  return item.source;
+  if (!item?.source) return t('source.none');
+  return lookupName('item_sources', item.source);
 }
 
 function renderObtain(result, effects) {
@@ -212,7 +232,7 @@ function renderObtain(result, effects) {
     const ia = idx.items.get(a.itemId);
     const ib = idx.items.get(b.itemId);
     const rank = (i) => (i?.source === 'Mining' ? 0 : i?.source ? 1 : 2);
-    return rank(ia) - rank(ib) || ia.name.localeCompare(ib.name);
+    return rank(ia) - rank(ib) || byName(ia, ib);
   });
   // cargo trips only count what you mine and haul yourself
   let volume = 0;
@@ -225,13 +245,15 @@ function renderObtain(result, effects) {
   }
 
   const parts = [
-    h('h2', {}, '1. Gather'),
+    h('h2', {}, t('gather.title')),
     h('table', { class: 'data' },
-      h('thead', {}, h('tr', {}, h('th', {}, 'Item'), h('th', { class: 'num' }, 'Amount'), h('th', {}, 'How'), h('th', {}, 'Where'), h('th', { class: 'num' }, 'Volume'))),
+      h('thead', {}, h('tr', {},
+        h('th', {}, t('col.item')), h('th', { class: 'num' }, t('col.amount')), h('th', {}, t('col.how')),
+        h('th', {}, t('col.where')), h('th', { class: 'num' }, t('col.volume')))),
       h('tbody', {}, ...rows.map((r) => {
         const item = idx.items.get(r.itemId);
         return h('tr', {},
-          h('td', {}, item.name),
+          h('td', {}, tName(item)),
           h('td', { class: 'num' }, fmt(r.qty)),
           h('td', {}, h('span', { class: `badge src-${(item.source ?? 'none').toLowerCase()}` }, sourceLabel(item))),
           h('td', { class: 'muted small' }, item.location ?? ''),
@@ -240,13 +262,13 @@ function renderObtain(result, effects) {
   ];
 
   if (!mined.length) return h('section', { class: 'block' }, ...parts);
-  const facts = [`To mine: ${fmt(volume)} m³${volumeKnown ? '' : ' (some volumes unknown)'}`];
-  if (state.shipId == null) facts.push('select your ship to see the number of trips');
+  const facts = [[t('gather.toMine', { volume: fmt(volume) }), volumeKnown ? '' : ` ${t('gather.someUnknown')}`].join('')];
+  if (state.shipId == null) facts.push(t('gather.selectShip'));
   else {
     const base = shipStat(idx, state.shipId, 'cargo_capacity');
     if (base != null) {
       const cargo = applyStat(effects, 'cargo_capacity', base);
-      facts.push(`Cargo hold: ${fmt(cargo)} m³ → ${Math.max(1, Math.ceil(volume / cargo - 1e-9))} trip(s)`);
+      facts.push(t('gather.trips', { cargo: fmt(cargo), n: Math.max(1, Math.ceil(volume / cargo - 1e-9)) }));
     }
   }
   parts.push(h('p', { class: 'muted small' }, facts.join(' · ')));
@@ -263,28 +285,28 @@ function shipModuleWarning(facility) {
   if (!module) return null;
   const fitted = Object.values(state.modules).flat();
   if (state.shipId == null || fitted.includes(module.id)) return null;
-  return h('p', { class: 'warn small' }, `Needs the module ${module.name} fitted on your ship.`);
+  return h('p', { class: 'warn small' }, t('craft.needsModule', { module: tName(module) }));
 }
 
 function renderSteps(result) {
-  if (!result.steps.length) return h('section', { class: 'block' }, h('h2', {}, '2. Craft'), h('p', { class: 'muted' }, 'Nothing to craft – everything is obtained directly.'));
+  if (!result.steps.length) return h('section', { class: 'block' }, h('h2', {}, t('craft.title')), h('p', { class: 'muted' }, t('craft.nothing')));
   const totals = [];
-  if (result.totals.credits) totals.push(`${fmt(result.totals.credits)} credits`);
+  if (result.totals.credits) totals.push(t('craft.credits', { value: fmt(result.totals.credits) }));
   const time = fmtTime(result.totals.seconds);
   if (time) totals.push(time);
 
   return h('section', { class: 'block' },
-    h('h2', {}, '2. Craft', totals.length ? h('span', { class: 'muted small' }, ` · total ${totals.join(' · ')}`) : null),
+    h('h2', {}, t('craft.title'), totals.length ? h('span', { class: 'muted small' }, ` · ${t('craft.total')} ${totals.join(' · ')}`) : null),
     h('ol', { class: 'steps' }, ...result.steps.map((s) => h('li', {},
       h('div', { class: 'step-head' },
-        h('b', {}, s.facility?.name ?? '?'),
-        h('span', { class: 'muted small' }, [s.facility?.place, s.facility?.locations].filter(Boolean).join(' · ')),
+        h('b', {}, s.facility ? tName(s.facility) : '?'),
+        h('span', { class: 'muted small' }, [s.facility?.place && lookupName('facility_places', s.facility.place), s.facility?.locations !== s.facility?.place && s.facility?.locations].filter(Boolean).join(' · ')),
         h('span', { class: 'spacer' }),
         h('span', { class: 'runs' }, `${s.runs}× ${s.recipe.code}`)),
-      h('div', { class: 'io' }, h('span', { class: 'io-in' }, 'In'), h('span', {}, ...lineList(s.ins))),
-      h('div', { class: 'io' }, h('span', { class: 'io-out' }, 'Out'), h('span', {}, ...lineList(s.outs))),
+      h('div', { class: 'io' }, h('span', { class: 'io-in' }, t('craft.in')), h('span', {}, ...lineList(s.ins))),
+      h('div', { class: 'io' }, h('span', { class: 'io-out' }, t('craft.out')), h('span', {}, ...lineList(s.outs))),
       (s.credits || s.seconds != null)
-        ? h('div', { class: 'muted small' }, [s.credits ? `${fmt(s.credits)} credits` : null, fmtTime(s.seconds)].filter(Boolean).join(' · '))
+        ? h('div', { class: 'muted small' }, [s.credits ? t('craft.credits', { value: fmt(s.credits) }) : null, fmtTime(s.seconds)].filter(Boolean).join(' · '))
         : null,
       shipModuleWarning(s.facility)))));
 }
@@ -292,10 +314,10 @@ function renderSteps(result) {
 function renderRoutes(result) {
   const items = [...result.chosen.keys()].filter((id) => (idx.producers.get(id) ?? []).length > 0);
   if (!items.length) return null;
-  items.sort((a, b) => itemName(a).localeCompare(itemName(b)));
+  items.sort((a, b) => itemName(a).localeCompare(itemName(b), locale()));
   return h('section', { class: 'block' },
-    h('h2', {}, 'Routes'),
-    h('p', { class: 'muted small' }, 'Choose how each item is made. Your choice is remembered.'),
+    h('h2', {}, t('routes.title')),
+    h('p', { class: 'muted small' }, t('routes.help')),
     h('div', { class: 'routes' }, ...items.map((id) => {
       const item = idx.items.get(id);
       const current = result.chosen.get(id);
@@ -303,51 +325,57 @@ function renderRoutes(result) {
         const fac = idx.facilities.get(r.facility_id);
         const out = r.outs.find((o) => o.item_id === id);
         const cost = r.cost_credits ? `, ${fmt(r.cost_credits)} cr` : '';
-        return h('option', { value: String(r.id) }, `${r.code} · ${fac?.name ?? '?'} (${fmt(out?.amount)} per run${cost})`);
+        return h('option', { value: String(r.id) }, `${r.code} · ${fac ? tName(fac) : '?'} (${t('routes.perRun', { amount: fmt(out?.amount) })}${cost})`);
       });
       return h('label', { class: 'route-row' },
-        h('span', {}, item.name),
+        h('span', {}, tName(item)),
         h('select', {
           value: current ? String(current.id) : 'obtain',
           onchange: (e) => {
             state.routes[id] = e.target.value === 'obtain' ? 'obtain' : Number(e.target.value);
             update();
           },
-        }, ...options, h('option', { value: 'obtain' }, `Don't craft – ${item.source ? item.source.toLowerCase() : 'obtain'} it`)));
+        }, ...options, h('option', { value: 'obtain' },
+          item.source ? t('routes.obtain', { source: lookupName('item_sources', item.source) }) : t('routes.obtainPlain'))));
     })));
 }
 
 function renderSurplus(result) {
   if (!result.surplus.length) return null;
   return h('section', { class: 'block' },
-    h('h2', {}, 'Left over'),
-    h('p', { class: 'muted small' }, 'By-products and rounding (recipes only run in whole runs).'),
-    h('p', {}, ...lineList([...result.surplus].sort((a, b) => itemName(a.itemId).localeCompare(itemName(b.itemId))))));
+    h('h2', {}, t('surplus.title')),
+    h('p', { class: 'muted small' }, t('surplus.help')),
+    h('p', {}, ...lineList([...result.surplus].sort((a, b) => itemName(a.itemId).localeCompare(itemName(b.itemId), locale())))));
 }
 
 // ---------------------------------------------------------------------------
 // start
 // ---------------------------------------------------------------------------
+function renderAll() {
+  renderDatalist();
+  renderTargets();
+  renderShip();
+  renderResults();
+}
+
 async function start() {
+  document.getElementById('lang')?.replaceChildren(languageSelect());
+  translatePage();
   try {
     await load();
   } catch (e) {
-    root.replaceChildren(h('p', { class: 'error center' }, `Could not load data: ${e.message ?? e}`));
+    root.replaceChildren(h('p', { class: 'error center' }, t('page.loadError', { error: e.message ?? e })));
     return;
   }
   idx = buildIndex(db);
   restore();
+  els.datalist = h('datalist', { id: 'dl-items' });
   els.targets = h('section', { class: 'panel' });
   els.ship = h('section', { class: 'panel' });
   els.results = h('div', { class: 'results' });
-  root.replaceChildren(
-    h('datalist', { id: 'dl-items' }, ...[...db.items].sort((a, b) => a.name.localeCompare(b.name)).map((i) => h('option', { value: i.name }))),
-    h('aside', { class: 'side' }, els.targets, els.ship),
-    els.results,
-  );
-  renderTargets();
-  renderShip();
-  renderResults();
+  root.replaceChildren(els.datalist, h('aside', { class: 'side' }, els.targets, els.ship), els.results);
+  renderAll();
+  onLangChange(renderAll);
 }
 
 start();

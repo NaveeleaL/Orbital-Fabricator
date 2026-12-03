@@ -22,6 +22,7 @@ taking your ship, modules and (later) skills into account.
 | `index.html`, `js/calc/` | Calculator; `js/calc/engine.js` holds the calculation itself |
 | `editor.html`, `js/editor/` | Data editor for the team (login required) |
 | `js/data.js`, `js/dom.js`, `css/common.css` | Shared by calculator and editor |
+| `js/i18n.js`, `js/lang/` | Interface languages (English, German). Add a language by copying `js/lang/en.js` and registering it in `js/i18n.js`. German names of game data are stored in the database (`name_de`, editable in the editor) |
 | `tools/import_spreadsheet.py` | Turns the team spreadsheet into a SQL import (`supabase/import/`) |
 | `js/config.js` | Public Supabase URL and publishable key |
 | `supabase/schema.sql` | Database schema, permissions and change log (run once) |

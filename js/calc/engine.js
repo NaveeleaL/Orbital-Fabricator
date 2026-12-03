@@ -15,6 +15,14 @@ const EPS = 1e-9;
 
 const add = (map, key, value) => map.set(key, (map.get(key) ?? 0) + value);
 
+// Warnings are language-neutral: a text key plus parameters (item ids, recipe
+// codes); the page turns them into text. Duplicates are dropped.
+class Warnings {
+  constructor() { this.map = new Map(); }
+  add(key, params = {}) { this.map.set(`${key}|${JSON.stringify(params)}`, { key, params }); }
+  list() { return [...this.map.values()]; }
+}
+
 export function buildIndex(db) {
   const items = new Map(db.items.map((i) => [i.id, i]));
   const facilities = new Map(db.facilities.map((f) => [f.id, f]));
@@ -102,19 +110,19 @@ export function routeFor(idx, routes, itemId) {
   return options.find((o) => picked.has(o.id)) ?? options[0];
 }
 
-export function outputsPerRun(idx, recipe, effects, warnings = new Set()) {
+export function outputsPerRun(idx, recipe, effects, warnings = new Warnings()) {
   const facility = idx.facilities.get(recipe.facility_id);
   const out = new Map();
   for (const o of recipe.outs) {
     const item = idx.items.get(o.item_id);
     if (o.amount == null) {
-      warnings.add(`${recipe.code}: the amount of ${item?.name} is still unknown (?).`);
+      warnings.add('warn.unknownAmount', { recipe: recipe.code, itemId: o.item_id });
       continue;
     }
     let amount = applyStat(effects, 'processing_yield', o.amount, { item, facility });
     if (o.chance != null) {
       amount *= o.chance / 100;
-      warnings.add(`${recipe.code}: ${item?.name} only drops with ${o.chance} % chance – calculated with the average.`);
+      warnings.add('warn.dropChance', { recipe: recipe.code, itemId: o.item_id, chance: o.chance });
     }
     add(out, o.item_id, amount);
   }
@@ -126,8 +134,7 @@ export function outputsPerRun(idx, recipe, effects, warnings = new Set()) {
 // ---------------------------------------------------------------------------
 
 export function calculate(idx, { targets, routes = {}, effects = [] }) {
-  const warnings = new Set();
-  const name = (id) => idx.items.get(id)?.name ?? `#${id}`;
+  const warnings = new Warnings();
 
   // 1. all items involved and their chosen recipe
   const chosen = new Map();
@@ -171,7 +178,7 @@ export function calculate(idx, { targets, routes = {}, effects = [] }) {
       const n = [...remaining][0];
       chosen.set(n, null);
       for (let i = consumes.length - 1; i >= 0; i--) if (consumes[i][0] === n) consumes.splice(i, 1);
-      warnings.add(`Recipe loop around ${name(n)}: it is treated as obtained instead of crafted.`);
+      warnings.add('warn.loop', { itemId: n });
     }
   }
 
@@ -206,7 +213,7 @@ export function calculate(idx, { targets, routes = {}, effects = [] }) {
     const outs = perRun.get(r.id);
     const per = outs.get(x) ?? 0;
     if (!(per > EPS)) {
-      warnings.add(`${r.code} gives no known amount of ${name(x)} – it is listed as obtained instead.`);
+      warnings.add('warn.noAmount', { recipe: r.code, itemId: x });
       add(obtain, x, need);
       continue;
     }
@@ -215,7 +222,7 @@ export function calculate(idx, { targets, routes = {}, effects = [] }) {
     add(runs, r.id, n);
     for (const l of r.ins) {
       if (l.amount == null) {
-        warnings.add(`${r.code}: the amount of ${name(l.item_id)} is still unknown (?).`);
+        warnings.add('warn.unknownAmount', { recipe: r.code, itemId: l.item_id });
         continue;
       }
       if (done.has(l.item_id)) {
@@ -254,7 +261,7 @@ export function calculate(idx, { targets, routes = {}, effects = [] }) {
     obtain: [...obtain].map(([itemId, qty]) => ({ itemId, qty })),
     steps,
     surplus,
-    warnings: [...warnings],
+    warnings: warnings.list(),
     totals: {
       credits: steps.reduce((s, x) => s + x.credits, 0),
       seconds: steps.some((x) => x.seconds == null) ? null : steps.reduce((s, x) => s + x.seconds, 0),

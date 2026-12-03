@@ -4,21 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Orbital Fabricator – SpaceGame crafting calculator</title>
-  <meta name="description" content="Crafting calculator for SpaceGame: materials to mine, crafting steps and where to craft them.">
+  <meta name="description" content="Crafting calculator for SpaceGame: materials to mine, crafting steps and where to craft them." data-i18n-content="page.description">
   <link rel="stylesheet" href="css/common.css">
   <link rel="stylesheet" href="css/calc.css">
 </head>
-<body>
+<body data-i18n-doctitle="page.title">
   <header class="topbar">
     <span class="brand">Orbital Fabricator</span>
-    <span class="muted small">Crafting calculator for SpaceGame · fan project</span>
+    <span class="muted small subtitle" data-i18n="page.subtitle">Crafting calculator for SpaceGame · fan project</span>
     <span class="spacer"></span>
-    <a class="button" href="editor.html">Editor login</a>
+    <span id="lang"></span>
+    <a class="button" href="editor.html" data-i18n="page.editorLogin">Editor login</a>
   </header>
   <main id="calc" class="calc">
-    <p class="muted">Loading data …</p>
+    <p class="muted" data-i18n="page.loading">Loading data …</p>
   </main>
-  <noscript>The calculator needs JavaScript.</noscript>
+  <noscript>The calculator needs JavaScript. · Der Rechner benötigt JavaScript.</noscript>
   <script type="module" src="js/calc/app.js"></script>
 </body>
 </html>
