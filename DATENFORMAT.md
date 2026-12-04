@@ -1,4 +1,4 @@
-# Orbital Fabricator – Datenformat
+# Orbital Fabricator · Datenformat
 
 Ein Google Spreadsheet mit **4 Tabs** (Tabellenblättern). Die erste Zeile jedes Tabs enthält die Spaltennamen genau wie hier angegeben.
 
@@ -15,9 +15,9 @@ Jedes Item, das im Spiel vorkommt: Erze, Zwischenprodukte, Endprodukte und Neben
 | `Name` | ✅ | Exakter Name wie im Spiel (Groß-/Kleinschreibung beachten!) | `Silicate Rock` |
 | `Kategorie` | ✅ | Grobe Einordnung, siehe Liste unten | `Erz` |
 | `Herkunft` | ✅ | Wie bekommt man es *ohne* Crafting? `Mining`, `Loot`, `Kauf`, `Salvage` oder leer (= nur craftbar) | `Mining` |
-| `Fundort` | – | Wo man es abbaut/findet (Asteroidentyp, Region, Gegner …) | `Silikat-Asteroiden` |
-| `Volumen` | – | Laderaum pro Stück (falls im Spiel angezeigt) | `0.1` |
-| `Notiz` | – | Alles, was sonst noch wichtig ist | |
+| `Fundort` | - | Wo man es abbaut/findet (Asteroidentyp, Region, Gegner …) | `Silikat-Asteroiden` |
+| `Volumen` | - | Laderaum pro Stück (falls im Spiel angezeigt) | `0.1` |
+| `Notiz` | - | Alles, was sonst noch wichtig ist | |
 
 **Kategorien** (erweiterbar): `Erz`, `Salvage`, `Raffiniert`, `Komponente`, `Modul`, `Munition`, `Schiff`, `Sonstiges`
 
@@ -34,8 +34,8 @@ Alle Orte bzw. Geräte, an denen etwas hergestellt wird.
 | `Name` | ✅ | Name der Anlage wie im Spiel | `On Board Smelter` |
 | `Typ` | ✅ | `Schmelze`, `Raffinerie`, `Fertigung`, `Recycling`, … | `Schmelze` |
 | `Ort` | ✅ | `Schiff`, `Station` oder `Planet` | `Schiff` |
-| `Standorte` | – | Konkrete Stationen/Systeme, wo es die Anlage gibt (mehrere mit `;` trennen) | `Alpha Station; Kepler Hub` |
-| `Notiz` | – | z. B. benötigtes Schiffsmodul, Kosten pro Nutzung | |
+| `Standorte` | - | Konkrete Stationen/Systeme, wo es die Anlage gibt (mehrere mit `;` trennen) | `Alpha Station; Kepler Hub` |
+| `Notiz` | - | z. B. benötigtes Schiffsmodul, Kosten pro Nutzung | |
 
 ---
 
@@ -47,9 +47,9 @@ Ein Eintrag pro Verfahren (Kopfdaten).
 |---|---|---|---|
 | `Rezept-ID` | ✅ | Eindeutige Nummer, einfach hochzählen | `R001` |
 | `Anlage` | ✅ | Name aus Tab `Anlagen` | `On Board Smelter` |
-| `Dauer` | – | Dauer eines Durchlaufs in Sekunden | `60` |
-| `Voraussetzung` | – | Blueprint, Skill, Ruf o. Ä., falls nötig | |
-| `Notiz` | – | | |
+| `Dauer` | - | Dauer eines Durchlaufs in Sekunden | `60` |
+| `Voraussetzung` | - | Blueprint, Skill, Ruf o. Ä., falls nötig | |
+| `Notiz` | - | | |
 
 ---
 
@@ -63,7 +63,7 @@ Die Inputs und Outputs der Rezepte, **eine Zeile pro Item**.
 | `Richtung` | ✅ | `IN` (wird verbraucht) oder `OUT` (wird hergestellt) | `IN` |
 | `Item` | ✅ | Name aus Tab `Items` | `Silicate Rock` |
 | `Menge` | ✅ | Menge pro **einem** Durchlauf | `100` |
-| `Chance` | – | Nur bei zufälligen Outputs: Wahrscheinlichkeit in %. Leer = immer (100 %) | `25` |
+| `Chance` | - | Nur bei zufälligen Outputs: Wahrscheinlichkeit in %. Leer = immer (100 %) | `25` |
 
 ---
 

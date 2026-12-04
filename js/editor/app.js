@@ -327,7 +327,7 @@ function normOptions(list) {
   return list.map((o) => (typeof o === 'string' ? { value: o, label: o } : o));
 }
 
-function selectInput(options, value, onChange, emptyLabel = '—') {
+function selectInput(options, value, onChange, emptyLabel = '-') {
   const opts = normOptions(options);
   if (value && !opts.some((o) => o.value === value)) opts.push({ value, label: t('ed.missing', { value }) });
   return h('select', { value, onchange: (e) => onChange(e.target.value) },
@@ -606,7 +606,7 @@ const FK_TABLES = {
 const HIDDEN_COLS = new Set(['id', 'created_at']);
 
 function showValue(col, v) {
-  if (v == null) return '—';
+  if (v == null) return '-';
   if (FK_TABLES[col]) return nameOf(FK_TABLES[col], v);
   return typeof v === 'object' ? JSON.stringify(v) : String(v);
 }

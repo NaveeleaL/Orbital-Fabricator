@@ -1,4 +1,4 @@
--- Orbital Fabricator – migration 003
+-- Orbital Fabricator · migration 003
 -- Recipes get an optional credit cost per run (e.g. station refinery fees).
 -- Recipe amounts are stored exactly as the game shows them, so there is no
 -- separate yield column; bonuses from skills/upgrades are applied on top.

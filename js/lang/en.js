@@ -1,20 +1,20 @@
-// English interface texts – the reference for all other languages.
+// English interface texts - the reference for all other languages.
 // {name} is replaced with a value. A key ending in "_one" is the singular
 // form used when n is 1.
 export default {
   // page
-  'page.title': 'Orbital Fabricator – SpaceGame crafting calculator',
+  'page.title': 'Orbital Fabricator · SpaceGame crafting calculator',
   'page.description': 'Crafting calculator for SpaceGame: materials to mine, crafting steps and where to craft them.',
   'page.subtitle': 'Crafting calculator for SpaceGame · fan project',
   'page.editorLogin': 'Editor login',
   'page.loading': 'Loading data …',
   'page.loadError': 'Could not load data: {error}',
-  'footer.fan': 'Fan project – not an official offer of Space-Game.gg or MonkeyCab.',
+  'footer.fan': 'Fan project - not an official offer of Space-Game.gg or MonkeyCab.',
 
   // account (optional Discord login)
   'account.login': 'Log in with Discord',
   'account.loginShort': 'Discord login',
-  'account.optionalHint': 'Optional – the calculator works without logging in.',
+  'account.optionalHint': 'Optional - the calculator works without logging in.',
   'account.panelTitle': 'Account (optional)',
   'account.noLoginNeeded': 'The calculator works completely without logging in.',
   'account.benefit': 'Everything you set up stays saved in this browser anyway. With a Discord login your ship, modules, skills, processing and recipe choices are also saved in your account, so you have them on every device. Inventory and fittings are coming next.',
@@ -23,7 +23,7 @@ export default {
   'account.sync.loading': 'Loading your settings …',
   'account.sync.saving': 'Saving …',
   'account.sync.saved': 'Your settings are saved in your account.',
-  'account.sync.error': 'Saving did not work – it is tried again with your next change.',
+  'account.sync.error': 'Saving did not work - it is tried again with your next change.',
   'account.logout': 'Log out',
   'account.loggedOut': 'Logged out. The calculator keeps working as before.',
   'account.loginFailed': 'Login did not work: {error}',
@@ -49,16 +49,16 @@ export default {
 
   // ship
   'ship.title': 'Your ship',
-  'ship.none': '— no ship selected —',
+  'ship.none': '- no ship selected -',
   'ship.baseCargo': 'Base cargo hold: {value} m³',
   'ship.slots': '{slot} slots ({n})',
-  'ship.emptySlot': '— empty —',
+  'ship.emptySlot': '- empty -',
   'ship.effectsNote': 'Only modules with entered effects change the result.',
   'skills.title': 'Your skills',
 
   // empty state
   'intro.text': 'Choose on the left what you want to make. You get the materials to mine or buy, every crafting step in order, and where to do it.',
-  'intro.noLogin': 'No account needed – just start.',
+  'intro.noLogin': 'No account needed - just start.',
   'intro.stats': '{items} items · {recipes} recipes in the database',
 
   // 1. gather
@@ -79,7 +79,7 @@ export default {
   // 2. craft
   'craft.title': 'Production run',
   'craft.help': 'Grouped by facility, so you fly to each place as few times as possible. Tick steps off as you go.',
-  'craft.nothing': 'Nothing to craft – everything is obtained directly.',
+  'craft.nothing': 'Nothing to craft - everything is obtained directly.',
   'craft.total': 'total',
   'craft.credits': '{value} credits',
   'craft.in': 'In',
@@ -91,8 +91,8 @@ export default {
   'routes.count': '{n} items with a recipe',
   'routes.help': 'Choose how each item is made. Your choice is remembered.',
   'routes.perRun': '{amount} per run',
-  'routes.obtain': 'Don\'t craft – obtain it ({source})',
-  'routes.obtainPlain': 'Don\'t craft – obtain it',
+  'routes.obtain': 'Don\'t craft - obtain it ({source})',
+  'routes.obtainPlain': 'Don\'t craft - obtain it',
 
   // preference
   'prefer.title': 'Processing',
@@ -114,14 +114,14 @@ export default {
   'progress': '{done} of {total} steps done',
   'progress.reset': 'Start over',
   'stop.n': 'Stop {n}',
-  'stop.ship': 'Anywhere – on your ship',
+  'stop.ship': 'Anywhere - on your ship',
   'step.done': 'Done',
 
   // sharing
   'share.link': 'Copy link',
-  'share.linkDone': 'Link copied – it opens exactly this plan.',
+  'share.linkDone': 'Link copied - it opens exactly this plan.',
   'share.list': 'Copy as text',
-  'share.listDone': 'Plan copied – paste it e.g. into Discord.',
+  'share.listDone': 'Plan copied - paste it e.g. into Discord.',
   'share.failed': 'Copying did not work.',
   'share.loaded': 'Plan from the link loaded.',
   'list.header': 'Orbital Fabricator plan',
@@ -135,9 +135,9 @@ export default {
 
   // warnings from the calculation
   'warn.unknownAmount': '{recipe}: the amount of {item} is still unknown (?).',
-  'warn.dropChance': '{recipe}: {item} only drops with {chance} % chance – calculated with the average.',
+  'warn.dropChance': '{recipe}: {item} only drops with {chance} % chance - calculated with the average.',
   'warn.loop': 'Recipe loop around {item}: it is treated as obtained instead of crafted.',
-  'warn.noAmount': '{recipe} gives no known amount of {item} – it is listed as obtained instead.',
+  'warn.noAmount': '{recipe} gives no known amount of {item} - it is listed as obtained instead.',
 
   // =================================================================
   // Editor
@@ -156,7 +156,7 @@ export default {
   'ed.noRights.text': 'You are logged in as {email}, but this account is not registered as an editor yet. Ask the admin to add you.',
   'ed.logout': 'Log out',
   'ed.login.or': 'or, if your editor account uses the same email as Discord:',
-  'ed.noRights.player': 'Logged in as a player? Your account works in the calculator – the editor is only for the data team.',
+  'ed.noRights.player': 'Logged in as a player? Your account works in the calculator - the editor is only for the data team.',
   'ed.tag': 'Editor',
 
   'ed.unsaved': 'You have unsaved changes. Discard them?',
@@ -211,7 +211,7 @@ export default {
   'ed.err.refGone': 'A referenced entry does not exist (anymore). Reload the page and try again.',
   'ed.err.check': 'A value is not allowed by the database rules ({message}).',
   'ed.err.permission': 'You do not have permission to change data.',
-  'ed.err.nothingChanged': 'Nothing was changed – you may lack permission, or someone deleted the entry meanwhile. Reload the page.',
+  'ed.err.nothingChanged': 'Nothing was changed - you may lack permission, or someone deleted the entry meanwhile. Reload the page.',
 
   // navigation
   'ed.nav.crafting': 'Crafting',
@@ -259,7 +259,7 @@ export default {
   'ed.f.sortHint': 'Lower numbers appear first in dropdowns.',
   'ed.f.category': 'Category',
   'ed.f.source': 'Source',
-  'ed.f.sourceEmpty': '— craftable only —',
+  'ed.f.sourceEmpty': '- craftable only -',
   'ed.f.sourceHint': 'How to get it without crafting. Mining = base material.',
   'ed.f.location': 'Location',
   'ed.f.locationHint': 'Where it is mined or found.',
@@ -311,7 +311,7 @@ export default {
 
   // lists, info texts
   'ed.renameInfo': 'Renaming a value updates every entry that uses it.',
-  'ed.statsInfo': 'Values that ships have and modules / skills modify. The key is used internally by the calculator – only rename it if you know what you are doing.',
+  'ed.statsInfo': 'Values that ships have and modules / skills modify. The key is used internally by the calculator - only rename it if you know what you are doing.',
   'ed.usage.producedBy': 'Produced by',
   'ed.usage.usedIn': 'Used in',
   'ed.usage.effectsItem': 'Effects targeting this item',
@@ -345,7 +345,7 @@ export default {
   'ed.op.percent': '+ %',
   'ed.op.add': '+ fixed',
   'ed.effect.perLevel': 'per level',
-  'ed.target.everything': '— everything —',
+  'ed.target.everything': '- everything -',
   'ed.target.category': 'Item category',
   'ed.target.item': 'Item',
   'ed.target.facility': 'Facility',

@@ -1,4 +1,4 @@
-// Crafting calculation. Pure functions, no DOM – everything the page shows
+// Crafting calculation. Pure functions, no DOM - everything the page shows
 // is derived from calculate().
 //
 // How it works
@@ -93,8 +93,8 @@ export function shipStat(idx, shipId, key) {
 // Routes
 // ---------------------------------------------------------------------------
 
-// routes: { [itemId]: recipeId | 'obtain' } – the user's choices
-// prefer: 'auto' | 'ship' | 'station' – where to process when recipes are otherwise equal
+// routes: { [itemId]: recipeId | 'obtain' } - the user's choices
+// prefer: 'auto' | 'ship' | 'station' - where to process when recipes are otherwise equal
 export function routeFor(idx, routes, itemId, prefer = 'auto') {
   const options = idx.producers.get(itemId) ?? [];
   const choice = routes[itemId];

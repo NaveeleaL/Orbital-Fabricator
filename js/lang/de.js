@@ -1,27 +1,27 @@
 // Deutsche Oberflächentexte. Fehlt ein Schlüssel, wird der englische Text gezeigt.
 export default {
   // Seite
-  'page.title': 'Orbital Fabricator – Crafting-Rechner für SpaceGame',
+  'page.title': 'Orbital Fabricator · Crafting-Rechner für SpaceGame',
   'page.description': 'Crafting-Rechner für SpaceGame: was du abbauen musst, alle Herstellungsschritte und wo du sie erledigst.',
   'page.subtitle': 'Crafting-Rechner für SpaceGame · Fanprojekt',
   'page.editorLogin': 'Editor-Login',
   'page.loading': 'Daten werden geladen …',
   'page.loadError': 'Daten konnten nicht geladen werden: {error}',
-  'footer.fan': 'Fanprojekt – kein offizielles Angebot von Space-Game.gg oder MonkeyCab.',
+  'footer.fan': 'Fanprojekt - kein offizielles Angebot von Space-Game.gg oder MonkeyCab.',
 
   // Konto (optionaler Discord-Login)
   'account.login': 'Mit Discord anmelden',
   'account.loginShort': 'Discord-Login',
-  'account.optionalHint': 'Freiwillig – der Rechner funktioniert auch ohne Login.',
+  'account.optionalHint': 'Freiwillig - der Rechner funktioniert auch ohne Login.',
   'account.panelTitle': 'Konto (freiwillig)',
   'account.noLoginNeeded': 'Der Rechner funktioniert komplett ohne Login.',
-  'account.benefit': 'Alles, was du einstellst, bleibt sowieso in diesem Browser gespeichert. Mit Discord-Login werden Schiff, Module, Skills, Verarbeitung und Rezeptwahl zusätzlich in deinem Konto gespeichert – so hast du sie auf jedem Gerät. Als Nächstes kommen Lager und Fittings dazu.',
+  'account.benefit': 'Alles, was du einstellst, bleibt sowieso in diesem Browser gespeichert. Mit Discord-Login werden Schiff, Module, Skills, Verarbeitung und Rezeptwahl zusätzlich in deinem Konto gespeichert - so hast du sie auf jedem Gerät. Als Nächstes kommen Lager und Fittings dazu.',
   'account.privacy': 'Datenschutz',
   'account.loggedInAs': 'Angemeldet als {name}',
   'account.sync.loading': 'Lade deine Einstellungen …',
   'account.sync.saving': 'Speichert …',
   'account.sync.saved': 'Deine Einstellungen sind in deinem Konto gespeichert.',
-  'account.sync.error': 'Speichern hat nicht geklappt – wird bei deiner nächsten Änderung erneut versucht.',
+  'account.sync.error': 'Speichern hat nicht geklappt - wird bei deiner nächsten Änderung erneut versucht.',
   'account.logout': 'Abmelden',
   'account.loggedOut': 'Abgemeldet. Der Rechner funktioniert weiter wie bisher.',
   'account.loginFailed': 'Anmelden hat nicht geklappt: {error}',
@@ -47,16 +47,16 @@ export default {
 
   // Schiff
   'ship.title': 'Dein Schiff',
-  'ship.none': '— kein Schiff gewählt —',
+  'ship.none': '- kein Schiff gewählt -',
   'ship.baseCargo': 'Laderaum (Basis): {value} m³',
   'ship.slots': '{slot}-Slots ({n})',
-  'ship.emptySlot': '— leer —',
+  'ship.emptySlot': '- leer -',
   'ship.effectsNote': 'Nur Module mit eingetragenen Effekten verändern das Ergebnis.',
   'skills.title': 'Deine Skills',
 
   // Startansicht
   'intro.text': 'Wähle links, was du herstellen willst. Du bekommst die Materialien zum Abbauen oder Kaufen, alle Herstellungsschritte in der richtigen Reihenfolge und wo du sie erledigst.',
-  'intro.noLogin': 'Kein Konto nötig – einfach loslegen.',
+  'intro.noLogin': 'Kein Konto nötig - einfach loslegen.',
   'intro.stats': '{items} Items · {recipes} Rezepte in der Datenbank',
 
   // 1. Beschaffen
@@ -77,7 +77,7 @@ export default {
   // 2. Herstellen
   'craft.title': 'Ablauf',
   'craft.help': 'Nach Anlage gebündelt, damit du jeden Ort so selten wie möglich anfliegst. Hake erledigte Schritte ab.',
-  'craft.nothing': 'Nichts herzustellen – alles wird direkt beschafft.',
+  'craft.nothing': 'Nichts herzustellen - alles wird direkt beschafft.',
   'craft.total': 'gesamt',
   'craft.credits': '{value} Credits',
   'craft.in': 'Rein',
@@ -89,8 +89,8 @@ export default {
   'routes.count': '{n} Items mit Rezept',
   'routes.help': 'Wähle, wie jedes Item hergestellt wird. Deine Auswahl wird gespeichert.',
   'routes.perRun': '{amount} pro Durchlauf',
-  'routes.obtain': 'Nicht herstellen – beschaffen ({source})',
-  'routes.obtainPlain': 'Nicht herstellen – beschaffen',
+  'routes.obtain': 'Nicht herstellen - beschaffen ({source})',
+  'routes.obtainPlain': 'Nicht herstellen - beschaffen',
 
   // Vorliebe
   'prefer.title': 'Verarbeitung',
@@ -112,14 +112,14 @@ export default {
   'progress': '{done} von {total} Schritten erledigt',
   'progress.reset': 'Von vorn',
   'stop.n': 'Stopp {n}',
-  'stop.ship': 'Überall – auf deinem Schiff',
+  'stop.ship': 'Überall - auf deinem Schiff',
   'step.done': 'Erledigt',
 
   // Teilen
   'share.link': 'Link kopieren',
-  'share.linkDone': 'Link kopiert – er öffnet genau diesen Plan.',
+  'share.linkDone': 'Link kopiert - er öffnet genau diesen Plan.',
   'share.list': 'Als Text kopieren',
-  'share.listDone': 'Plan kopiert – z. B. in Discord einfügen.',
+  'share.listDone': 'Plan kopiert - z. B. in Discord einfügen.',
   'share.failed': 'Kopieren hat nicht geklappt.',
   'share.loaded': 'Plan aus dem Link geladen.',
   'list.header': 'Orbital-Fabricator-Plan',
@@ -133,9 +133,9 @@ export default {
 
   // Warnungen der Berechnung
   'warn.unknownAmount': '{recipe}: Die Menge von {item} ist noch unbekannt (?).',
-  'warn.dropChance': '{recipe}: {item} droppt nur mit {chance} % Wahrscheinlichkeit – es wird mit dem Durchschnitt gerechnet.',
+  'warn.dropChance': '{recipe}: {item} droppt nur mit {chance} % Wahrscheinlichkeit - es wird mit dem Durchschnitt gerechnet.',
   'warn.loop': 'Rezept-Schleife bei {item}: Es wird als beschafft statt hergestellt behandelt.',
-  'warn.noAmount': '{recipe} liefert keine bekannte Menge {item} – es wird stattdessen als zu beschaffen aufgeführt.',
+  'warn.noAmount': '{recipe} liefert keine bekannte Menge {item} - es wird stattdessen als zu beschaffen aufgeführt.',
 
   // =================================================================
   // Editor
@@ -153,7 +153,7 @@ export default {
   'ed.noRights.text': 'Du bist als {email} eingeloggt, aber dieses Konto ist noch nicht als Editor eingetragen. Bitte den Admin, dich hinzuzufügen.',
   'ed.logout': 'Ausloggen',
   'ed.login.or': 'oder, wenn dein Editor-Konto dieselbe E-Mail wie Discord hat:',
-  'ed.noRights.player': 'Als Spieler angemeldet? Dein Konto funktioniert im Rechner – der Editor ist nur für das Daten-Team.',
+  'ed.noRights.player': 'Als Spieler angemeldet? Dein Konto funktioniert im Rechner - der Editor ist nur für das Daten-Team.',
   'ed.tag': 'Editor',
 
   'ed.unsaved': 'Du hast ungespeicherte Änderungen. Verwerfen?',
@@ -208,7 +208,7 @@ export default {
   'ed.err.refGone': 'Ein verknüpfter Eintrag existiert nicht (mehr). Lade die Seite neu und versuche es nochmal.',
   'ed.err.check': 'Ein Wert ist laut Datenbankregeln nicht erlaubt ({message}).',
   'ed.err.permission': 'Du hast keine Berechtigung, Daten zu ändern.',
-  'ed.err.nothingChanged': 'Nichts wurde geändert – vielleicht fehlt dir die Berechtigung, oder jemand hat den Eintrag inzwischen gelöscht. Lade die Seite neu.',
+  'ed.err.nothingChanged': 'Nichts wurde geändert - vielleicht fehlt dir die Berechtigung, oder jemand hat den Eintrag inzwischen gelöscht. Lade die Seite neu.',
 
   // Navigation
   'ed.nav.crafting': 'Crafting',
@@ -256,7 +256,7 @@ export default {
   'ed.f.sortHint': 'Kleinere Zahlen stehen in Auswahllisten weiter oben.',
   'ed.f.category': 'Kategorie',
   'ed.f.source': 'Quelle',
-  'ed.f.sourceEmpty': '— nur herstellbar —',
+  'ed.f.sourceEmpty': '- nur herstellbar -',
   'ed.f.sourceHint': 'Wie man es ohne Herstellen bekommt. Abbau (Mining) = Grundmaterial.',
   'ed.f.location': 'Fundort',
   'ed.f.locationHint': 'Wo es abgebaut oder gefunden wird.',
@@ -308,7 +308,7 @@ export default {
 
   // Listen, Infotexte
   'ed.renameInfo': 'Beim Umbenennen werden alle Einträge, die den Wert nutzen, mit geändert.',
-  'ed.statsInfo': 'Werte, die Schiffe haben und Module / Skills verändern. Der Schlüssel wird intern vom Rechner verwendet – nur umbenennen, wenn du weißt, was du tust.',
+  'ed.statsInfo': 'Werte, die Schiffe haben und Module / Skills verändern. Der Schlüssel wird intern vom Rechner verwendet - nur umbenennen, wenn du weißt, was du tust.',
   'ed.usage.producedBy': 'Hergestellt von',
   'ed.usage.usedIn': 'Verwendet in',
   'ed.usage.effectsItem': 'Effekte für dieses Item',
@@ -342,7 +342,7 @@ export default {
   'ed.op.percent': '+ %',
   'ed.op.add': '+ fest',
   'ed.effect.perLevel': 'pro Stufe',
-  'ed.target.everything': '— alles —',
+  'ed.target.everything': '- alles -',
   'ed.target.category': 'Item-Kategorie',
   'ed.target.item': 'Item',
   'ed.target.facility': 'Anlage',

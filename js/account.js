@@ -8,7 +8,7 @@ const listeners = new Set();
 
 export const currentUser = () => current;
 
-// cb(user | null) – called now and on every login / logout
+// cb(user | null) - called now and on every login / logout
 export function onUser(cb) {
   listeners.add(cb);
   cb(current);

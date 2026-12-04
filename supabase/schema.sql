@@ -1,5 +1,5 @@
 -- =====================================================================
--- Orbital Fabricator – database schema
+-- Orbital Fabricator · database schema
 --
 -- Run ONCE on the empty project:
 --   Supabase Dashboard → SQL Editor → New query → paste everything → Run

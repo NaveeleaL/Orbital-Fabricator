@@ -1,4 +1,4 @@
-# Orbital Fabricator – Data Format
+# Orbital Fabricator · Data Format
 
 One Google Spreadsheet with **4 tabs** (sheets). The first row of each tab holds the column names exactly as listed here.
 
@@ -15,9 +15,9 @@ Every item in the game: ores, intermediate products, end products and by-product
 | `Name` | ✅ | Exact in-game name (mind upper/lower case!) | `Silicate Rock` |
 | `Category` | ✅ | Rough classification, see list below | `Ore` |
 | `Source` | ✅ | How do you get it *without* crafting? `Mining`, `Loot`, `Buy`, `Salvage`, or empty (= craftable only) | `Mining` |
-| `Location` | – | Where it is mined/found (asteroid type, region, enemy …) | `Silicate asteroids` |
-| `Volume` | – | Cargo space per unit (if shown in game) | `0.1` |
-| `Note` | – | Anything else that matters | |
+| `Location` | - | Where it is mined/found (asteroid type, region, enemy …) | `Silicate asteroids` |
+| `Volume` | - | Cargo space per unit (if shown in game) | `0.1` |
+| `Note` | - | Anything else that matters | |
 
 **Categories** (can be extended): `Ore`, `Salvage`, `Refined`, `Component`, `Module`, `Ammo`, `Ship`, `Misc`
 
@@ -34,8 +34,8 @@ Every place or device where something is produced.
 | `Name` | ✅ | In-game name of the facility | `On Board Smelter` |
 | `Type` | ✅ | `Smelter`, `Refinery`, `Manufacturing`, `Recycling`, … | `Smelter` |
 | `Place` | ✅ | `Ship`, `Station` or `Planet` | `Ship` |
-| `Locations` | – | Specific stations/systems where the facility exists (separate multiple with `;`) | `Alpha Station; Kepler Hub` |
-| `Note` | – | e.g. required ship module, cost per use | |
+| `Locations` | - | Specific stations/systems where the facility exists (separate multiple with `;`) | `Alpha Station; Kepler Hub` |
+| `Note` | - | e.g. required ship module, cost per use | |
 
 ---
 
@@ -47,10 +47,10 @@ One entry per process (header data).
 |---|---|---|---|
 | `Recipe ID` | ✅ | Unique number, just count up | `R001` |
 | `Facility` | ✅ | Name from the `Facilities` tab | `On Board Smelter` |
-| `Cost` | – | Credits per run, if the facility charges a fee | `649` |
-| `Duration` | – | Duration of one run in seconds | `60` |
-| `Requirement` | – | Blueprint, skill, reputation etc., if needed | |
-| `Note` | – | | |
+| `Cost` | - | Credits per run, if the facility charges a fee | `649` |
+| `Duration` | - | Duration of one run in seconds | `60` |
+| `Requirement` | - | Blueprint, skill, reputation etc., if needed | |
+| `Note` | - | | |
 
 ---
 
@@ -64,7 +64,7 @@ The inputs and outputs of the recipes, **one row per item**.
 | `Direction` | ✅ | `IN` (consumed) or `OUT` (produced) | `IN` |
 | `Item` | ✅ | Name from the `Items` tab | `Silicate Rock` |
 | `Amount` | ✅ | Amount per **one** run, exactly as the recipe shows it at this facility (the facility's yield is already included) | `12` |
-| `Chance` | – | **Drop chance**, only for outputs that drop randomly (e.g. from scrap). Empty = always. This is **not** the yield. | `25` |
+| `Chance` | - | **Drop chance**, only for outputs that drop randomly (e.g. from scrap). Empty = always. This is **not** the yield. | `25` |
 
 ---
 

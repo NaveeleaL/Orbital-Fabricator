@@ -1,4 +1,4 @@
--- Orbital Fabricator – migration 002
+-- Orbital Fabricator · migration 002
 -- Lets editors see the names of all other editors (needed for the change log).
 -- Run once: Supabase Dashboard → SQL Editor → New query → paste → Run
 
