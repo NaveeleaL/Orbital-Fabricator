@@ -34,7 +34,7 @@ export default {
   'intro.stats': '{items} items · {recipes} recipes in the database',
 
   // 1. gather
-  'gather.title': '1. Gather',
+  'gather.title': 'What you need',
   'col.item': 'Item',
   'col.amount': 'Amount',
   'col.how': 'How',
@@ -48,7 +48,8 @@ export default {
   'gather.trips_one': 'Cargo hold: {cargo} m³ → {n} trip',
 
   // 2. craft
-  'craft.title': '2. Craft',
+  'craft.title': 'Production run',
+  'craft.help': 'Grouped by facility, so you fly to each place as few times as possible. Tick steps off as you go.',
   'craft.nothing': 'Nothing to craft – everything is obtained directly.',
   'craft.total': 'total',
   'craft.credits': '{value} credits',
@@ -57,11 +58,47 @@ export default {
   'craft.needsModule': 'Needs the module {module} fitted on your ship.',
 
   // routes
-  'routes.title': 'Routes',
+  'routes.title': 'Recipe choice',
+  'routes.count': '{n} items with a recipe',
   'routes.help': 'Choose how each item is made. Your choice is remembered.',
   'routes.perRun': '{amount} per run',
   'routes.obtain': 'Don\'t craft – obtain it ({source})',
   'routes.obtainPlain': 'Don\'t craft – obtain it',
+
+  // preference
+  'prefer.title': 'Processing',
+  'prefer.auto': 'Automatic',
+  'prefer.ship': 'On my ship',
+  'prefer.station': 'At stations',
+  'prefer.help': 'Used when an item can be made in equal ways, e.g. smelting on board (free) or in a refinery (more yield).',
+
+  // summary
+  'kpi.mine': 'To mine',
+  'kpi.trips': '{n} flights',
+  'kpi.trips_one': '{n} flight',
+  'kpi.noShip': 'choose a ship for flights',
+  'kpi.steps': 'Steps',
+  'kpi.stops': 'at {n} places',
+  'kpi.stops_one': 'at {n} place',
+  'kpi.credits': 'Credits',
+  'kpi.time': 'Crafting time',
+  'progress': '{done} of {total} steps done',
+  'progress.reset': 'Start over',
+  'stop.n': 'Stop {n}',
+  'stop.ship': 'Anywhere – on your ship',
+  'step.done': 'Done',
+
+  // sharing
+  'share.link': 'Copy link',
+  'share.linkDone': 'Link copied – it opens exactly this plan.',
+  'share.list': 'Copy as text',
+  'share.listDone': 'Plan copied – paste it e.g. into Discord.',
+  'share.failed': 'Copying did not work.',
+  'share.loaded': 'Plan from the link loaded.',
+  'list.header': 'Orbital Fabricator plan',
+  'list.gather': 'Get',
+  'list.steps': 'Production run',
+  'list.total': 'Total',
 
   // left over
   'surplus.title': 'Left over',
@@ -169,6 +206,15 @@ export default {
   'ed.ship_slot': 'Ship slot',
   'ed.effect': 'Effect',
 
+  'ed.f.image': 'Picture',
+  'ed.f.imageCol': 'Pic',
+  'ed.img.upload': 'Upload picture',
+  'ed.img.replace': 'Replace',
+  'ed.img.remove': 'Remove',
+  'ed.img.uploading': 'Uploading …',
+  'ed.img.hint': 'PNG, JPG or WebP, max. 1 MB. Square icons look best (e.g. 128 × 128 px). Saved with the entry.',
+  'ed.img.badType': 'Only PNG, JPG or WebP pictures.',
+  'ed.img.tooBig': 'The picture is larger than 1 MB.',
   // fields and columns
   'ed.f.name': 'Name',
   'ed.f.nameDe': 'German name',

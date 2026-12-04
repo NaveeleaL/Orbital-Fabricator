@@ -1,6 +1,6 @@
 import { supabase } from '../supabase.js';
 import { h, toast } from '../dom.js';
-import { db, load, nameOf } from '../data.js';
+import { db, load, nameOf, imageUrl, IMAGE_BUCKET } from '../data.js';
 import { ENTITIES, NAV, TABLE_LABELS, buildEntities } from './entities.js';
 import { t, locale, onLangChange, languageSelect, translatePage } from '../i18n.js';
 import {
@@ -302,7 +302,7 @@ function renderForm() {
       h('h2', {}, title),
       h('button', { class: 'ghost', title: t('ed.close'), onclick: closeForm }, '✕')),
     f.errors.length ? h('div', { class: 'errors' }, h('ul', {}, ...f.errors.map((e) => h('li', {}, e)))) : null,
-    h('div', { class: 'fields' }, ...ent.fields.map((fd) => h('label', { class: `field${fd.type === 'textarea' ? ' wide' : ''}` },
+    h('div', { class: 'fields' }, ...ent.fields.map((fd) => h(fd.type === 'image' ? 'div' : 'label', { class: `field${fd.type === 'textarea' ? ' wide' : ''}` },
       h('span', {}, fd.label, fd.required ? h('b', { class: 'req' }, ' *') : null),
       fieldInput(fd, f.raw),
       fd.hint ? h('small', { class: 'muted' }, fd.hint) : null))),
@@ -347,9 +347,49 @@ function fieldInput(fd, obj) {
       return h('input', { type: 'text', class: 'num', inputmode: 'decimal', value: v, placeholder: fd.allowUnknown ? '?' : null, oninput: (e) => set(e.target.value) });
     case 'target':
       return targetInput(fd, obj);
+    case 'image':
+      return imageInput(fd, obj);
     default:
       return h('input', { type: 'text', value: v, oninput: (e) => set(e.target.value) });
   }
+}
+
+// Picture: uploaded to Storage right away, the path is saved with the entry
+const IMAGE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+const IMAGE_MAX_BYTES = 1024 * 1024;
+
+function imageInput(fd, obj) {
+  const wrap = h('div', { class: 'image-field' });
+  const draw = (message = '', busy = false) => {
+    const path = obj[fd.f];
+    const file = h('input', {
+      type: 'file',
+      accept: Object.keys(IMAGE_TYPES).join(','),
+      hidden: true,
+      onchange: async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        if (!IMAGE_TYPES[f.type]) return draw(t('ed.img.badType'));
+        if (f.size > IMAGE_MAX_BYTES) return draw(t('ed.img.tooBig'));
+        draw('', true);
+        const name = `${fd.folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${IMAGE_TYPES[f.type]}`;
+        const { error } = await supabase.storage.from(IMAGE_BUCKET).upload(name, f, { contentType: f.type, cacheControl: '31536000' });
+        if (error) return draw(friendlyError(error));
+        obj[fd.f] = name;
+        state.dirty = true;
+        draw();
+      },
+    });
+    wrap.replaceChildren(
+      path ? h('img', { class: 'image-preview', src: imageUrl(path), alt: '' }) : h('div', { class: 'image-preview empty' }, '?'),
+      h('div', { class: 'image-actions' },
+        h('button', { type: 'button', class: 'small', disabled: busy, onclick: () => file.click() }, busy ? t('ed.img.uploading') : path ? t('ed.img.replace') : t('ed.img.upload')),
+        path ? h('button', { type: 'button', class: 'small ghost', disabled: busy, onclick: () => { obj[fd.f] = ''; state.dirty = true; draw(); } }, t('ed.img.remove')) : null,
+        h('small', { class: message ? 'error' : 'muted' }, message || t('ed.img.hint'))),
+      file);
+  };
+  draw();
+  return wrap;
 }
 
 function targetInput(fd, obj) {

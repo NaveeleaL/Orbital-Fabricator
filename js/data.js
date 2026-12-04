@@ -2,6 +2,12 @@
 // thousand rows), so the editor simply loads everything and reloads the
 // affected tables after each save.
 import { supabase } from './supabase.js';
+import { SUPABASE_URL } from './config.js';
+
+// Public address of a picture in the Storage bucket "images"
+export const IMAGE_BUCKET = 'images';
+export const imageUrl = (path) =>
+  (path ? `${SUPABASE_URL}/storage/v1/object/public/${IMAGE_BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}` : null);
 
 const PAGE = 1000; // PostgREST returns at most 1000 rows per request
 

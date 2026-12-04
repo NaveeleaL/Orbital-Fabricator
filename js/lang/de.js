@@ -32,7 +32,7 @@ export default {
   'intro.stats': '{items} Items · {recipes} Rezepte in der Datenbank',
 
   // 1. Beschaffen
-  'gather.title': '1. Beschaffen',
+  'gather.title': 'Was du brauchst',
   'col.item': 'Item',
   'col.amount': 'Menge',
   'col.how': 'Wie',
@@ -46,7 +46,8 @@ export default {
   'gather.trips_one': 'Laderaum: {cargo} m³ → {n} Flug',
 
   // 2. Herstellen
-  'craft.title': '2. Herstellen',
+  'craft.title': 'Ablauf',
+  'craft.help': 'Nach Anlage gebündelt, damit du jeden Ort so selten wie möglich anfliegst. Hake erledigte Schritte ab.',
   'craft.nothing': 'Nichts herzustellen – alles wird direkt beschafft.',
   'craft.total': 'gesamt',
   'craft.credits': '{value} Credits',
@@ -55,11 +56,47 @@ export default {
   'craft.needsModule': 'Dafür muss das Modul {module} auf deinem Schiff eingebaut sein.',
 
   // Routen
-  'routes.title': 'Routen',
+  'routes.title': 'Rezeptwahl',
+  'routes.count': '{n} Items mit Rezept',
   'routes.help': 'Wähle, wie jedes Item hergestellt wird. Deine Auswahl wird gespeichert.',
   'routes.perRun': '{amount} pro Durchlauf',
   'routes.obtain': 'Nicht herstellen – beschaffen ({source})',
   'routes.obtainPlain': 'Nicht herstellen – beschaffen',
+
+  // Vorliebe
+  'prefer.title': 'Verarbeitung',
+  'prefer.auto': 'Automatisch',
+  'prefer.ship': 'Auf dem Schiff',
+  'prefer.station': 'An Stationen',
+  'prefer.help': 'Gilt, wenn ein Item auf gleichwertigen Wegen entsteht, z. B. an Bord schmelzen (kostenlos) oder in der Raffinerie (mehr Ausbeute).',
+
+  // Übersicht
+  'kpi.mine': 'Abzubauen',
+  'kpi.trips': '{n} Flüge',
+  'kpi.trips_one': '{n} Flug',
+  'kpi.noShip': 'Schiff wählen für Flüge',
+  'kpi.steps': 'Schritte',
+  'kpi.stops': 'an {n} Orten',
+  'kpi.stops_one': 'an {n} Ort',
+  'kpi.credits': 'Credits',
+  'kpi.time': 'Herstellzeit',
+  'progress': '{done} von {total} Schritten erledigt',
+  'progress.reset': 'Von vorn',
+  'stop.n': 'Stopp {n}',
+  'stop.ship': 'Überall – auf deinem Schiff',
+  'step.done': 'Erledigt',
+
+  // Teilen
+  'share.link': 'Link kopieren',
+  'share.linkDone': 'Link kopiert – er öffnet genau diesen Plan.',
+  'share.list': 'Als Text kopieren',
+  'share.listDone': 'Plan kopiert – z. B. in Discord einfügen.',
+  'share.failed': 'Kopieren hat nicht geklappt.',
+  'share.loaded': 'Plan aus dem Link geladen.',
+  'list.header': 'Orbital-Fabricator-Plan',
+  'list.gather': 'Beschaffen',
+  'list.steps': 'Ablauf',
+  'list.total': 'Gesamt',
 
   // Reste
   'surplus.title': 'Übrig',
@@ -166,6 +203,15 @@ export default {
   'ed.ship_slot': 'Schiffs-Slot',
   'ed.effect': 'Effekt',
 
+  'ed.f.image': 'Bild',
+  'ed.f.imageCol': 'Bild',
+  'ed.img.upload': 'Bild hochladen',
+  'ed.img.replace': 'Ersetzen',
+  'ed.img.remove': 'Entfernen',
+  'ed.img.uploading': 'Lädt hoch …',
+  'ed.img.hint': 'PNG, JPG oder WebP, max. 1 MB. Quadratische Icons sehen am besten aus (z. B. 128 × 128 px). Wird mit dem Eintrag gespeichert.',
+  'ed.img.badType': 'Nur PNG-, JPG- oder WebP-Bilder.',
+  'ed.img.tooBig': 'Das Bild ist größer als 1 MB.',
   // Felder und Spalten
   'ed.f.name': 'Name',
   'ed.f.nameDe': 'Deutscher Name',

@@ -76,6 +76,8 @@ export function buildEntities() {
   const nameField = { f: 'name', label: t('ed.f.name'), type: 'text', required: true };
   const noteField = { f: 'note', label: t('ed.f.note'), type: 'textarea' };
   const nameCol = { label: t('ed.f.name'), get: (r) => r.name };
+  const imageField = (folder) => ({ f: 'image_path', label: t('ed.f.image'), type: 'image', folder });
+  const imageCol = { label: t('ed.f.imageCol'), get: (r) => (r.image_path ? '✓' : ''), class: 'center' };
   const labels = (plural, singular) => ({ label: t(`ed.${plural}`), singular: t(`ed.${singular}`) });
 
   const effectsChild = (fk, label, perLevel = false) => ({
@@ -125,6 +127,7 @@ export function buildEntities() {
       columns: [
         nameCol,
         { label: t('ed.f.german'), get: (r) => r.name_de ?? '' },
+        imageCol,
         { label: t('ed.f.category'), get: (r) => r.category },
         { label: t('ed.f.source'), get: (r) => r.source ?? '' },
         { label: t('ed.f.location'), get: (r) => r.location ?? '' },
@@ -132,6 +135,7 @@ export function buildEntities() {
       fields: [
         { ...nameField, hint: t('ed.f.nameItemHint') },
         nameDe,
+        imageField('items'),
         { f: 'category', label: t('ed.f.category'), type: 'select', required: true, options: names('item_categories') },
         { f: 'source', label: t('ed.f.source'), type: 'select', options: names('item_sources'), empty: t('ed.f.sourceEmpty'), hint: t('ed.f.sourceHint') },
         { f: 'location', label: t('ed.f.location'), type: 'text', hint: t('ed.f.locationHint') },
@@ -225,6 +229,7 @@ export function buildEntities() {
       fields: [
         nameField,
         nameDe,
+        imageField('facilities'),
         { f: 'type', label: t('ed.f.type'), type: 'select', required: true, options: names('facility_types') },
         { f: 'place', label: t('ed.f.place'), type: 'select', required: true, options: names('facility_places') },
         { f: 'locations', label: t('ed.f.locations'), type: 'text', hint: t('ed.f.locationsHint') },
@@ -252,6 +257,7 @@ export function buildEntities() {
       fields: [
         nameField,
         nameDe,
+        imageField('ships'),
         { f: 'ship_class', label: t('ed.f.class'), type: 'text' },
         noteField,
       ],
@@ -289,6 +295,7 @@ export function buildEntities() {
       sortKey: (r) => r.name,
       columns: [
         nameCol,
+        imageCol,
         { label: t('ed.f.slot'), get: (r) => r.slot_type ?? '' },
         { label: t('ed.f.cpu'), get: (r) => r.cpu ?? '', class: 'num' },
         { label: t('ed.f.powerGrid'), get: (r) => r.power_grid ?? '', class: 'num' },
@@ -297,6 +304,7 @@ export function buildEntities() {
       fields: [
         nameField,
         nameDe,
+        imageField('modules'),
         { f: 'slot_type', label: t('ed.f.slotType'), type: 'select', options: names('slot_types') },
         { f: 'cpu', label: t('ed.f.cpu'), type: 'number', min: 0, hint: t('ed.f.cpuHint') },
         { f: 'power_grid', label: t('ed.f.powerGrid'), type: 'number', min: 0, hint: t('ed.f.powerGridHint') },

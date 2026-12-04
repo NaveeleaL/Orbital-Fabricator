@@ -94,7 +94,8 @@ export function shipStat(idx, shipId, key) {
 // ---------------------------------------------------------------------------
 
 // routes: { [itemId]: recipeId | 'obtain' } – the user's choices
-export function routeFor(idx, routes, itemId) {
+// prefer: 'auto' | 'ship' | 'station' – where to process when recipes are otherwise equal
+export function routeFor(idx, routes, itemId, prefer = 'auto') {
   const options = idx.producers.get(itemId) ?? [];
   const choice = routes[itemId];
   if (choice === 'obtain') return null;
@@ -110,7 +111,7 @@ export function routeFor(idx, routes, itemId) {
   const mine = options.find((o) => picked.has(o.id));
   if (mine) return mine;
   // … otherwise with the most "normal" recipe (see defaultRank)
-  return [...options].sort((a, b) => compareRank(defaultRank(idx, a), defaultRank(idx, b)))[0];
+  return [...options].sort((a, b) => compareRank(defaultRank(idx, a, prefer), defaultRank(idx, b, prefer)))[0];
 }
 
 // How hard it is to get an item without luck: mined 0, bought 1, salvaged 2,
@@ -138,12 +139,15 @@ function inputEffort(idx, itemId, visiting = new Set()) {
 // Default recipe choice, best first:
 //  1. inputs you can get reliably (mine / craft) before bought, salvaged, looted ones
 //  2. dedicated recipes (few outputs) before dismantling / by-product recipes
-//  3. cheaper (credits per run)
-//  4. recipe ID
-function defaultRank(idx, r) {
+//  3. the place the user prefers: on the ship (free) or at a station (better yield)
+//  4. cheaper (credits per run)
+//  5. recipe ID
+function defaultRank(idx, r, prefer = 'auto') {
+  const onShip = idx.facilities.get(r.facility_id)?.place === 'Ship';
   return [
     Math.max(0, ...r.ins.map((l) => inputEffort(idx, l.item_id))),
     r.outs.length,
+    prefer === 'ship' ? (onShip ? 0 : 1) : prefer === 'station' ? (onShip ? 1 : 0) : 0,
     r.cost_credits ?? 0,
   ];
 }
@@ -176,7 +180,42 @@ export function outputsPerRun(idx, recipe, effects, warnings = new Warnings()) {
 // Main calculation
 // ---------------------------------------------------------------------------
 
-export function calculate(idx, { targets, routes = {}, effects = [] }) {
+// Order the steps so that every step comes after the steps whose outputs it
+// uses, and work at the same facility comes together (fewer flights between
+// stations). Only recipe loops can make this impossible; then the earliest
+// remaining step goes next.
+function fewerStops(steps) {
+  const needs = steps.map((s) => {
+    const ins = new Set(s.ins.map((l) => l.itemId));
+    return new Set(steps.map((p, i) => (p !== s && p.outs.some((o) => ins.has(o.itemId)) ? i : -1)).filter((i) => i >= 0));
+  });
+  const done = new Set();
+  const out = [];
+  let facility = null;
+  while (out.length < steps.length) {
+    const open = steps.map((_, i) => i).filter((i) => !done.has(i));
+    let ready = open.filter((i) => [...needs[i]].every((p) => done.has(p)));
+    if (!ready.length) ready = [open[0]];
+    const next = ready.find((i) => steps[i].recipe.facility_id === facility) ?? ready[0];
+    done.add(next);
+    out.push(steps[next]);
+    facility = steps[next].recipe.facility_id;
+  }
+  return out;
+}
+
+// Consecutive steps at the same facility form one stop
+function toStops(steps) {
+  const stops = [];
+  for (const s of steps) {
+    const last = stops[stops.length - 1];
+    if (last && last.facility?.id === s.facility?.id) last.steps.push(s);
+    else stops.push({ facility: s.facility, steps: [s] });
+  }
+  return stops;
+}
+
+export function calculate(idx, { targets, routes = {}, effects = [], prefer = 'auto' }) {
   const warnings = new Warnings();
 
   // 1. all items involved and their chosen recipe
@@ -185,7 +224,7 @@ export function calculate(idx, { targets, routes = {}, effects = [] }) {
   while (stack.length) {
     const id = stack.pop();
     if (chosen.has(id)) continue;
-    const r = routeFor(idx, routes, id);
+    const r = routeFor(idx, routes, id, prefer);
     chosen.set(id, r);
     if (r) for (const l of r.ins) stack.push(l.item_id);
   }
@@ -280,7 +319,7 @@ export function calculate(idx, { targets, routes = {}, effects = [] }) {
   }
 
   // 4. results
-  const steps = stepOrder.reverse().map((id) => {
+  const steps = fewerStops(stepOrder.reverse().map((id) => {
     const r = idx.recipes.get(id);
     const n = runs.get(id);
     const facility = idx.facilities.get(r.facility_id);
@@ -295,7 +334,7 @@ export function calculate(idx, { targets, routes = {}, effects = [] }) {
       credits: (r.cost_credits ?? 0) * n,
       seconds,
     };
-  });
+  }));
 
   const surplus = [...pool].filter(([, v]) => v > 1e-6).map(([itemId, qty]) => ({ itemId, qty }));
 
@@ -303,6 +342,7 @@ export function calculate(idx, { targets, routes = {}, effects = [] }) {
     chosen,
     obtain: [...obtain].map(([itemId, qty]) => ({ itemId, qty })),
     steps,
+    stops: toStops(steps),
     surplus,
     warnings: warnings.list(),
     totals: {

@@ -168,17 +168,6 @@ ins { color: var(--ok); text-decoration: none; }
 .badge.changed { color: var(--accent); }
 .badge.deleted { color: var(--error); }
 
-/* ---------- toasts ---------- */
-#toasts { position: fixed; right: 1rem; bottom: 1rem; display: grid; gap: .5rem; }
-
-.toast {
-  padding: .5rem 1rem;
-  background: var(--panel-2);
-  border: 1px solid var(--ok);
-  border-radius: var(--radius);
-  color: var(--ok);
-}
-
 /* ---------- narrow screens ---------- */
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; height: auto; }
@@ -191,3 +180,11 @@ ins { color: var(--ok); text-decoration: none; }
 .login-head { display: flex; align-items: center; gap: .75rem; }
 .login-head h1 { flex: 1; }
 
+
+/* picture upload */
+.image-field { display: flex; gap: .75rem; align-items: center; }
+.image-preview { width: 64px; height: 64px; flex: none; object-fit: contain; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.image-preview.empty { display: grid; place-items: center; color: var(--muted); font-size: 1.4rem; }
+.image-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.image-actions small { flex-basis: 100%; }
+td.center { text-align: center; }
