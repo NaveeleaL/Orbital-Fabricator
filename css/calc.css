@@ -16,14 +16,129 @@ body.calc-page {
 .calc-page button.primary { color: #1a1206; font-weight: 600; }
 .calc-page .brand::before { content: '⬢'; margin-right: .45rem; color: var(--accent); }
 
+.app {
+  display: grid;
+  gap: 1rem;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 1.25rem;
+}
+
 .calc {
   display: grid;
   grid-template-columns: minmax(280px, 340px) 1fr;
   gap: 1.25rem;
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 1.25rem;
 }
+
+.calc[hidden], .tab-view[hidden] { display: none; }
+
+/* tabs: calculator / stock / ships */
+.tabs {
+  display: flex;
+  gap: .35rem;
+  padding: 4px;
+  justify-self: start;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .45rem 1rem;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 9px;
+}
+
+.tab:hover { color: var(--text); background: var(--card-2); }
+.tab.on { color: #1a1206; background: var(--accent); }
+.tab .count {
+  padding: 0 .45rem;
+  font-size: .72rem;
+  color: var(--text);
+  background: var(--bg);
+  border-radius: 99px;
+}
+.tab.on .count { background: rgba(26, 18, 6, .25); color: #1a1206; }
+
+.tab-view { display: grid; gap: 1rem; align-content: start; }
+.spacer { flex: 1; }
+.field { display: grid; gap: .25rem; }
+.badge {
+  padding: .15rem .6rem;
+  font-size: .8rem;
+  font-weight: 600;
+  color: #1a1206;
+  background: var(--accent);
+  border-radius: 99px;
+}
+
+/* stock tab */
+.stock-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.25rem; }
+.stock-search { flex: 1 1 260px; max-width: 420px; }
+.found-list { display: grid; gap: .35rem; }
+.found-row { flex-wrap: wrap; }
+.found-total { font-weight: 700; color: var(--accent); }
+.storage-list { display: grid; gap: 1.25rem; }
+.storage-group { display: grid; gap: .6rem; }
+.group-head { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.group-head h2 { margin: 0; font-size: 1.05rem; }
+.storages { display: grid; gap: .5rem; }
+
+.storage {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.storage.off { opacity: .6; }
+.storage[open] { border-color: rgba(242, 165, 65, .35); }
+.storage > summary {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  padding: .7rem .9rem;
+  cursor: pointer;
+  list-style: none;
+}
+.storage > summary::-webkit-details-marker { display: none; }
+.storage > summary::after { content: '▸'; color: var(--accent); }
+.storage[open] > summary::after { content: '▾'; }
+.storage-mark { font-size: 1.2rem; }
+.storage-title { display: grid; }
+.storage-meta { text-align: right; }
+.storage-body { display: grid; gap: .6rem; padding: 0 .9rem .9rem; }
+.storage-body p { margin: 0; }
+.storage-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.stock-mini { display: grid; gap: .3rem; }
+.stock-open { justify-self: start; }
+
+/* ships tab */
+.ships-head h2 { display: flex; align-items: center; gap: .5rem; }
+.ship-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 1rem; align-items: start; }
+.ship-top { display: flex; align-items: center; gap: .8rem; }
+.ship-fields { display: grid; gap: .4rem; }
+.ship-name { font-weight: 600; font-size: 1.05rem; }
+.ship-slots { display: grid; gap: .5rem; }
+.ship-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .4rem; }
+.ship-stat { display: grid; padding: .4rem .6rem; background: var(--card-2); border-radius: 8px; }
+.ship-stat .up { color: #6fd39a; }
+.ship-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.save-ship { justify-self: start; }
+
+/* dialogs of the calculator */
+dialog.dialog:has(.dialog-form) { width: min(480px, calc(100% - 2rem)); }
+.dialog-form { display: grid; gap: .7rem; }
+.dialog-form input, .dialog-form select, .dialog-form textarea { width: 100%; box-sizing: border-box; }
+.dialog-form .check-row input { width: 16px; }
+.dialog-form h2, .dialog-form h3, .dialog-form p { margin: 0; }
+.dialog-form h3 { font-size: .9rem; color: var(--muted); }
+.dialog-actions { display: flex; align-items: center; gap: .5rem; margin-top: .3rem; }
+.finish-list { margin: 0; padding: 0; list-style: none; display: grid; gap: .3rem; max-height: 220px; overflow-y: auto; }
 
 .side { display: grid; gap: 1rem; align-content: start; }
 
@@ -301,7 +416,11 @@ input.qty { width: 5.5rem; flex: none; }
 }
 
 @media (max-width: 860px) {
-  .calc { grid-template-columns: 1fr; padding: .6rem; }
+  .app { padding: .6rem; }
+  .calc { grid-template-columns: 1fr; }
+  .tabs { justify-self: stretch; }
+  .tab { flex: 1; justify-content: center; padding: .45rem .5rem; }
+  .ship-cards { grid-template-columns: 1fr; }
   .route-row { flex-direction: column; align-items: stretch; }
   .flow-arrow { transform: rotate(90deg); }
 }

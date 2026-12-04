@@ -19,9 +19,9 @@ taking your ship, modules and (later) skills into account.
 
 | Path | Content |
 |---|---|
-| `index.html`, `js/calc/` | Calculator; `js/calc/engine.js` holds the calculation itself |
+| `index.html`, `js/calc/` | Calculator with three tabs: Calculator (`app.js`; the calculation itself is in `engine.js`), Stock (`stock.js`) and Ships (`ships.js`). `shared.js` holds the state and small helpers, `sync.js` the account sync |
 | `editor.html`, `js/editor/` | Data editor for the team (login required) |
-| `js/account.js`, `js/account-ui.js` | Optional player login with Discord: login button, account menu, delete account. Players' own data lives in `player_settings` / `player_inventory` (migration 008), visible only to themselves |
+| `js/account.js`, `js/account-ui.js` | Optional player login with Discord: login button, account menu, delete account. Players' own data lives in `player_settings`, `player_storages`, `player_ships` and `player_inventory` (migrations 008 and 009), visible only to themselves. The game's fixed storage places are game data in `storage_locations` |
 | `privacy.html`, `js/privacy.js` | Privacy page (English and German) |
 | `js/data.js`, `js/dom.js`, `css/common.css` | Shared by calculator and editor |
 | `js/i18n.js`, `js/lang/` | Interface languages (English, German). Add a language by copying `js/lang/en.js` and registering it in `js/i18n.js`. German names of game data are stored in the database (`name_de`, editable in the editor) |

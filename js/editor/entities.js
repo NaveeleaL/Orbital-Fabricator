@@ -335,6 +335,27 @@ export function buildEntities() {
       deleteWarning: () => t('ed.effects.deleteWarn'),
     },
 
+    storage_locations: {
+      table: 'storage_locations', ...labels('storage_locations', 'storage_location'),
+      info: t('ed.storageInfo'),
+      key: ['id'],
+      title: (r) => r.name,
+      sortKey: (r) => [r.sort, r.name],
+      columns: [
+        nameCol,
+        { label: t('ed.f.german'), get: (r) => r.name_de ?? '' },
+        { label: t('ed.f.system'), get: (r) => r.system ?? '' },
+        { label: t('ed.f.sort'), get: (r) => r.sort, class: 'num' },
+      ],
+      fields: [
+        nameField,
+        nameDe,
+        { f: 'system', label: t('ed.f.system'), type: 'text', hint: t('ed.f.systemHint') },
+        { f: 'sort', label: t('ed.f.sortOrder'), type: 'number', required: true, int: true, default: nextSort('storage_locations'), hint: t('ed.f.sortHint') },
+        noteField,
+      ],
+    },
+
     item_categories: lookup('item_categories', 'item_category'),
     item_sources: lookup('item_sources', 'item_source'),
     facility_types: lookup('facility_types', 'facility_type'),
@@ -365,7 +386,7 @@ export function buildEntities() {
   };
 
   NAV = [
-    { title: t('ed.nav.crafting'), views: ['items', 'recipes', 'facilities'] },
+    { title: t('ed.nav.crafting'), views: ['items', 'recipes', 'facilities', 'storage_locations'] },
     { title: t('ed.nav.equipment'), views: ['ships', 'modules', 'skills'] },
     { title: t('ed.nav.lists'), views: ['item_categories', 'item_sources', 'facility_types', 'facility_places', 'slot_types', 'stats'] },
     { title: t('ed.nav.history'), views: ['changelog'] },

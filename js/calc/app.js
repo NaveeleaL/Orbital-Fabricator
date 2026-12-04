@@ -1,37 +1,26 @@
 import { h, toast } from '../dom.js';
-import { supabase } from '../supabase.js';
-import { db, load, imageUrl, picturePath } from '../data.js';
+import { db, load } from '../data.js';
 import { currentUser, onUser, loginWithDiscord } from '../account.js';
-import { startAccountUi, setAccountStatus } from '../account-ui.js';
+import { startAccountUi } from '../account-ui.js';
 import { t, tName, locale, onLangChange, languageSelect, translatePage } from '../i18n.js';
 import { buildIndex, activeEffects, applyStat, shipStat, calculate } from './engine.js';
+import {
+  state, ctx, app, STORE_KEY, fmt, itemName, byName, lookupName, locationOf, findItem, icon, chip, copy, dialog, newId, slotSelects,
+} from './shared.js';
+import {
+  storages, knownKeys, combinedStock, allocate, takeFromStock, putIntoStock, storageName, renderStockSummary, renderStockTab,
+} from './stock.js';
+import { renderShipsTab, activeShip, useShip, saveCalcShip } from './ships.js';
+import { scheduleSync, setSyncStatus, userChanged } from './sync.js';
 
-const STORE_KEY = 'orbital-fabricator:calc:v1';
 const root = document.getElementById('calc');
 let idx;
-let state = { targets: [], routes: {}, shipId: null, modules: {}, skills: {}, prefer: 'auto', stock: {}, useStock: true, done: { plan: '', steps: [] } };
 const els = {};
+let view = 'calc';
 
-// ---------------------------------------------------------------------------
-// helpers
-// ---------------------------------------------------------------------------
-const fmt = (n) => (n == null ? '?' : Number(n.toFixed(2)).toLocaleString(locale(), { maximumFractionDigits: 2 }));
-const itemName = (id) => (idx.items.has(id) ? tName(idx.items.get(id)) : `#${id}`);
-const byName = (a, b) => tName(a).localeCompare(tName(b), locale());
 // recipes: the recipe ID is the English name, name_de the German one
 const recipeName = (r) => (r ? tName({ name: r.code, name_de: r.name_de }) : '?');
 const recipeByCode = (code) => [...idx.recipes.values()].find((r) => r.code === code);
-const lookupName = (table, value) => tName(db[table].find((r) => r.name === value) ?? { name: value });
-const locationOf = (item) => tName({ name: item?.location ?? '', name_de: item?.location_de });
-
-// items can be searched by their English and their translated name
-function findItem(text) {
-  const s = String(text).trim().toLowerCase();
-  if (!s) return null;
-  return db.items.find((i) => tName(i).toLowerCase() === s)
-    ?? db.items.find((i) => i.name.toLowerCase() === s || String(i.name_de ?? '').trim().toLowerCase() === s)
-    ?? null;
-}
 
 function fmtTime(seconds) {
   if (seconds == null) return null;
@@ -43,165 +32,65 @@ function fmtTime(seconds) {
   return [d && `${d} d`, hrs && `${hrs} h`, min && `${min} min`, !d && !hrs && sec && `${sec} s`].filter(Boolean).join(' ') || '0 s';
 }
 
-// Picture of an item / module / ship. Without a picture: a tile
-// with the initials, tinted by category so similar things look alike.
-function hue(text) {
-  let x = 0;
-  for (const ch of String(text ?? '')) x = (x * 31 + ch.codePointAt(0)) % 360;
-  return x;
-}
-
-function icon(row, size = 'm') {
-  if (!row) return h('span', { class: `icon icon-${size} icon-empty` }, '?');
-  const name = tName(row);
-  const path = picturePath(row);
-  if (path) return h('img', { class: `icon icon-${size}`, src: imageUrl(path), alt: '', title: name, loading: 'lazy' });
-  const initials = name.split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-  return h('span', { class: `icon icon-${size} icon-text`, style: `--h:${hue(row.category ?? row.type ?? row.slot_type ?? '')}`, title: name }, initials);
-}
-
-// amount + picture + name, e.g. in the steps
-function chip(itemId, qty) {
-  const item = idx.items.get(itemId);
-  return h('span', { class: 'chip' }, icon(item, 's'), h('b', {}, fmt(qty)), ' ', itemName(itemId));
-}
-
-async function copy(text, done) {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast(done);
-  } catch {
-    toast(t('share.failed'), 'error');
-  }
-}
-
 function save() {
   localStorage.setItem(STORE_KEY, JSON.stringify(state));
   scheduleSync();
 }
 
+const num = (x) => Number(x);
+const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
+
 // drop references to things that no longer exist
 function cleanState() {
-  state.targets = state.targets.filter((x) => idx.items.has(x.itemId));
+  state.targets = (state.targets ?? []).filter((x) => idx.items.has(x.itemId));
   if (state.shipId != null && !db.ships.some((s) => s.id === state.shipId)) state.shipId = null;
-  state.stock = Object.fromEntries(Object.entries(state.stock ?? {})
-    .map(([id, q]) => [Number(id), Number(q)])
-    .filter(([id, q]) => idx.items.has(id) && q > 0));
+  state.storages = (state.storages ?? []).filter((s) => s?.id && s.name)
+    .map((s) => ({ id: s.id, kind: s.kind === 'ship' ? 'ship' : 'station', name: String(s.name).slice(0, 80), note: String(s.note ?? '').slice(0, 500) }));
+  state.ships = (state.ships ?? []).filter((s) => s?.id && s.name).map((s) => ({
+    id: s.id,
+    shipId: db.ships.some((x) => x.id === s.shipId) ? s.shipId : null,
+    name: String(s.name).slice(0, 80),
+    note: String(s.note ?? '').slice(0, 500),
+    modules: isObj(s.modules) ? s.modules : {},
+    asStorage: s.asStorage !== false,
+  }));
+  const keys = knownKeys();
+  const stock = {};
+  for (const [key, items] of Object.entries(isObj(state.stock) ? state.stock : {})) {
+    if (!keys.has(key) || !isObj(items)) continue;
+    const box = Object.fromEntries(Object.entries(items).map(([id, q]) => [num(id), num(q)]).filter(([id, q]) => idx.items.has(id) && q > 0));
+    if (Object.keys(box).length) stock[key] = box;
+  }
+  state.stock = stock;
+  state.stockOff = Object.fromEntries(Object.keys(isObj(state.stockOff) ? state.stockOff : {}).filter((k) => keys.has(k)).map((k) => [k, true]));
 }
 
 function restore() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE_KEY));
-    if (s) state = { ...state, ...s };
+    if (s) Object.assign(state, s);
   } catch {
     /* ignore broken storage */
+  }
+  // first stock version (never released): one amount per item, no storages
+  const flat = Object.entries(isObj(state.stock) ? state.stock : {}).filter(([, v]) => !isObj(v));
+  if (flat.length) {
+    const id = newId();
+    state.storages = [...(state.storages ?? []), { id, kind: 'station', name: t('stock.oldName'), note: '' }];
+    state.stock = { [`own:${id}`]: Object.fromEntries(flat) };
   }
   readSharedPlan();
   cleanState();
 }
 
-// ---------------------------------------------------------------------------
-// account sync (only with the optional Discord login): ship, modules,
-// skills, preferences and recipe choices go to player_settings, the stock
-// to player_inventory (one row per item)
-// ---------------------------------------------------------------------------
-const SYNCED = ['shipId', 'modules', 'skills', 'prefer', 'routes', 'useStock'];
-const sync = { last: null, lastStock: null, timer: null, status: '' };
-const syncedPart = () => JSON.stringify(Object.fromEntries(SYNCED.map((k) => [k, state[k]])));
-const stockKey = (stock) => JSON.stringify(Object.entries(stock).sort(([a], [b]) => a - b));
-
-function setSyncStatus(status) {
-  sync.status = status;
-  setAccountStatus(status ? t(`account.sync.${status}`) : '', status === 'error');
-}
-
-const unsynced = () => syncedPart() !== sync.last || stockKey(state.stock) !== stockKey(sync.lastStock);
-
-function scheduleSync() {
-  if (!currentUser() || sync.last === null || sync.lastStock === null) return; // not logged in / not loaded yet
-  if (!unsynced()) return;
-  clearTimeout(sync.timer);
-  setSyncStatus('saving');
-  sync.timer = setTimeout(pushAll, 1200);
-}
-
-async function pushAll() {
-  const user = currentUser();
-  if (!user) return;
-  const settings = syncedPart();
-  const stock = { ...state.stock };
-  const errors = [];
-  if (settings !== sync.last) {
-    const { error } = await supabase.from('player_settings')
-      .upsert({ user_id: user.id, calc: JSON.parse(settings), updated_at: new Date().toISOString() });
-    if (error) errors.push(error);
-    else sync.last = settings;
-  }
-  const changed = Object.entries(stock).filter(([id, q]) => sync.lastStock[id] !== q)
-    .map(([id, q]) => ({ user_id: user.id, item_id: Number(id), qty: q, updated_at: new Date().toISOString() }));
-  const removed = Object.keys(sync.lastStock).filter((id) => !(id in stock)).map(Number);
-  if (changed.length) {
-    const { error } = await supabase.from('player_inventory').upsert(changed);
-    if (error) errors.push(error);
-  }
-  if (removed.length) {
-    const { error } = await supabase.from('player_inventory').delete().eq('user_id', user.id).in('item_id', removed);
-    if (error) errors.push(error);
-  }
-  if (currentUser()?.id !== user.id) return;
-  if (!errors.length) sync.lastStock = stock;
-  if (errors.length) setSyncStatus('error');
-  else if (unsynced()) scheduleSync();
-  else setSyncStatus('saved');
-}
-
-async function pullAccount(user) {
-  sync.last = null;
-  sync.lastStock = null;
-  setSyncStatus('loading');
-  const [settings, inventory] = await Promise.all([
-    supabase.from('player_settings').select('calc').eq('user_id', user.id).maybeSingle(),
-    supabase.from('player_inventory').select('item_id, qty').eq('user_id', user.id),
-  ]);
-  if (currentUser()?.id !== user.id) return;
-  if (settings.error || inventory.error) {
-    setSyncStatus('error');
-    return;
-  }
-  // the account wins over this browser; on the first login the account
-  // takes over what is set up in this browser
-  const calc = settings.data?.calc;
-  if (calc && Object.keys(calc).length) {
-    for (const k of SYNCED) if (k in calc) state[k] = calc[k];
-    sync.last = syncedPart();
-  } else {
-    sync.last = '';
-  }
-  const rows = inventory.data ?? [];
-  if (rows.length) {
-    state.stock = Object.fromEntries(rows.map((r) => [r.item_id, Number(r.qty)]));
-    sync.lastStock = { ...state.stock };
-  } else {
-    sync.lastStock = {};
-  }
-  cleanState();
-  localStorage.setItem(STORE_KEY, JSON.stringify(state));
-  renderAll();
-  if (unsynced()) scheduleSync();
-  else setSyncStatus('saved');
-}
-
-function userChanged(user) {
-  clearTimeout(sync.timer);
-  sync.last = null;
-  sync.lastStock = null;
-  setSyncStatus('');
-  renderAccountPanel();
-  if (user) pullAccount(user);
-}
 function update() {
   save();
-  renderResults();
+  renderTabs();
+  if (view === 'calc') {
+    renderStockSummary(els.stock);
+    renderShip();
+    renderResults();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -307,208 +196,52 @@ function renderTargetList() {
 }
 
 // ---------------------------------------------------------------------------
-// stock: what the player already has. Used for ingredients, never for the
-// wanted items themselves.
+// ship in the calculator: pick a saved ship or set one up here
 // ---------------------------------------------------------------------------
-// "1.200" / "1,200" / "1 200" are thousands, "2,5" is a decimal
-function parseAmount(text) {
-  const s = String(text).trim().replace(/\s/g, '');
-  if (/^\d{1,3}([.,]\d{3})+$/.test(s)) return Number(s.replace(/[.,]/g, ''));
-  return s ? Number(s.replace(',', '.')) : NaN;
-}
-
-function setStock(itemId, qty) {
-  if (qty > 0) state.stock[itemId] = qty;
-  else delete state.stock[itemId];
-}
-
-// one item per line: "120 Iron-Nickel Ore", "120x Iron", "Iron;120", "Iron: 120", "Iron<tab>120"
-function parseStockList(text) {
-  const found = [];
-  const unknown = [];
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line) continue;
-    let m = line.match(/^([\d.,\s]+?)\s*[x×]?\s+(.+)$/i);
-    let name;
-    let qty;
-    if (m && /\d/.test(m[1])) {
-      [, qty, name] = m;
-    } else if ((m = line.match(/^(.+?)\s*[;:\t=]\s*([\d.,\s]+)$/) ?? line.match(/^(.+?)\s+[x×]?\s*([\d.,]+)$/i))) {
-      [, name, qty] = m;
-    } else {
-      unknown.push(line);
-      continue;
-    }
-    const item = findItem(name);
-    const n = parseAmount(qty);
-    if (item && n >= 0) found.push([item.id, n]);
-    else unknown.push(line);
-  }
-  return { found, unknown };
-}
-
-function renderStock() {
-  const count = Object.keys(state.stock).length;
-  const input = h('input', { type: 'text', list: 'dl-items', placeholder: t('targets.placeholder'), class: 'ref' });
-  const qty = h('input', { type: 'text', inputmode: 'numeric', placeholder: t('stock.amount'), class: 'num qty' });
-  const msg = h('p', { class: 'error small' });
-  const addStock = (e) => {
-    e.preventDefault();
-    msg.textContent = '';
-    const item = findItem(input.value);
-    const n = parseAmount(qty.value);
-    if (!item) {
-      msg.textContent = input.value.trim() ? t('targets.unknownItem', { name: input.value.trim() }) : t('targets.chooseItem');
-      return;
-    }
-    if (!(n > 0)) {
-      msg.textContent = t('targets.badAmount');
-      return;
-    }
-    setStock(item.id, (state.stock[item.id] ?? 0) + n);
-    renderStock();
-    update();
-    els.stock.querySelector('input.ref')?.focus();
-  };
-
-  const filter = h('input', { type: 'search', placeholder: t('stock.filter'), class: 'stock-filter' });
-  const list = h('div', { class: 'stock-list' });
-  const drawList = () => {
-    const f = filter.value.trim().toLowerCase();
-    const rows = Object.entries(state.stock)
-      .map(([id, q]) => [idx.items.get(Number(id)), q])
-      .filter(([item]) => item && (!f || tName(item).toLowerCase().includes(f) || item.name.toLowerCase().includes(f)))
-      .sort(([a], [b]) => byName(a, b));
-    list.replaceChildren(...rows.map(([item, q]) => h('div', { class: 'target-row' },
-      icon(item, 's'),
-      h('span', { class: 'grow' }, tName(item)),
-      h('input', {
-        type: 'text',
-        inputmode: 'numeric',
-        class: 'num qty',
-        value: String(q),
-        title: t('stock.amount'),
-        onchange: (e) => {
-          const n = parseAmount(e.target.value);
-          if (n >= 0) setStock(item.id, n);
-          update();
-          renderStock();
-        },
-      }),
-      h('button', {
-        class: 'ghost small',
-        title: t('targets.remove'),
-        onclick: () => {
-          setStock(item.id, 0);
-          update();
-          renderStock();
-        },
-      }, '✕'))));
-  };
-  filter.addEventListener('input', drawList);
-  drawList();
-
-  const paste = h('textarea', { rows: 5, placeholder: t('stock.pastePlaceholder') });
-  const pasteMsg = h('p', { class: 'small muted result' });
-  const pasteBox = h('details', { class: 'stock-paste' },
-    h('summary', {}, t('stock.paste')),
-    h('p', { class: 'muted small' }, t('stock.pasteHelp')),
-    paste,
-    h('div', { class: 'add-row' },
-      h('button', {
-        type: 'button',
-        onclick: () => {
-          const { found, unknown } = parseStockList(paste.value);
-          for (const [id, n] of found) setStock(id, n);
-          update();
-          renderStock();
-          const box = els.stock.querySelector('.stock-paste');
-          box.open = true;
-          box.querySelector('textarea').value = unknown.join('\n');
-          box.querySelector('p.result').textContent = [
-            t('stock.pasteDone', { n: found.length }),
-            unknown.length ? t('stock.pasteUnknown', { n: unknown.length }) : null,
-          ].filter(Boolean).join(' ');
-        },
-      }, t('stock.pasteApply'))),
-    pasteMsg);
-
-  els.stock.replaceChildren(...[
-    h('h2', {}, t('stock.title'), count ? h('span', { class: 'count' }, String(count)) : null),
-    h('p', { class: 'muted small' }, t('stock.help')),
-    h('label', { class: 'check-row' },
-      h('input', {
-        type: 'checkbox',
-        checked: state.useStock,
-        onchange: (e) => {
-          state.useStock = e.target.checked;
-          update();
-        },
-      }),
-      t('stock.use')),
-    h('form', { class: 'add-row', onsubmit: addStock }, input, qty, h('button', { type: 'submit', class: 'primary' }, t('targets.add'))),
-    msg,
-    count > 8 ? filter : null,
-    count ? list : h('p', { class: 'muted small' }, t('stock.empty')),
-    pasteBox,
-    count
-      ? h('button', {
-        type: 'button',
-        class: 'ghost small danger stock-clear',
-        onclick: () => {
-          if (!confirm(t('stock.clearConfirm'))) return;
-          state.stock = {};
-          update();
-          renderStock();
-        },
-      }, t('stock.clear'))
-      : null,
-  ].filter(Boolean));
-}
-
-function moduleOptions(slotType) {
-  return db.modules.filter((m) => m.slot_type === slotType).sort(byName);
-}
-
 function renderShip() {
   const ships = [...db.ships].sort(byName);
+  const saved = activeShip();
+  const parts = [h('h2', {}, t('ship.title'))];
+
+  if (state.ships.length) {
+    parts.push(h('label', { class: 'field' },
+      h('span', { class: 'muted small' }, t('ship.saved')),
+      h('select', {
+        value: saved ? saved.id : '',
+        onchange: (e) => {
+          const ship = state.ships.find((s) => s.id === e.target.value);
+          if (ship) useShip(ship);
+        },
+      }, h('option', { value: '' }, t('ship.custom')), ...state.ships.map((s) => h('option', { value: s.id }, s.name)))));
+  }
+
   const shipSelect = h('select', {
     value: state.shipId != null ? String(state.shipId) : '',
     onchange: (e) => {
       state.shipId = e.target.value ? Number(e.target.value) : null;
       state.modules = {};
-      renderShip();
       update();
     },
   }, h('option', { value: '' }, t('ship.none')), ...ships.map((s) => h('option', { value: String(s.id) }, tName(s))));
 
   const ship = db.ships.find((s) => s.id === state.shipId);
-  const parts = [h('h2', {}, t('ship.title')), h('div', { class: 'ship-pick' }, ship ? icon(ship, 'm') : null, shipSelect)];
+  parts.push(h('div', { class: 'ship-pick' }, ship ? icon(ship, 'm') : null, shipSelect));
 
   if (state.shipId != null) {
     const cargo = shipStat(idx, state.shipId, 'cargo_capacity');
     if (cargo != null) parts.push(h('p', { class: 'muted small' }, t('ship.baseCargo', { value: fmt(cargo) })));
-    const slotSort = (type) => db.slot_types.find((x) => x.name === type)?.sort ?? 99;
-    const slots = db.ship_slots
-      .filter((s) => s.ship_id === state.shipId && s.count > 0)
-      .sort((a, b) => slotSort(a.slot_type) - slotSort(b.slot_type));
-    for (const slot of slots) {
-      const fitted = (state.modules[slot.slot_type] ??= []);
-      fitted.length = slot.count;
-      const options = moduleOptions(slot.slot_type);
-      for (let i = 0; i < fitted.length; i++) if (fitted[i] != null && !options.some((m) => m.id === fitted[i])) fitted[i] = null;
-      parts.push(h('div', { class: 'slot-group' },
-        h('h3', {}, t('ship.slots', { slot: lookupName('slot_types', slot.slot_type), n: slot.count })),
-        ...Array.from({ length: slot.count }, (_, i) => h('select', {
-          value: fitted[i] != null ? String(fitted[i]) : '',
-          onchange: (e) => {
-            fitted[i] = e.target.value ? Number(e.target.value) : null;
-            update();
-          },
-        }, h('option', { value: '' }, t('ship.emptySlot')), ...options.map((m) => h('option', { value: String(m.id) }, tName(m)))))));
-    }
+    parts.push(...slotSelects(state.shipId, state.modules, update));
     parts.push(h('p', { class: 'muted small' }, t('ship.effectsNote')));
+    if (!saved) {
+      parts.push(h('button', {
+        type: 'button',
+        class: 'small save-ship',
+        onclick: () => {
+          const s = saveCalcShip();
+          if (s) toast(t('ship.savedAs', { name: s.name }));
+        },
+      }, t('ship.save')));
+    }
   }
 
   if (db.skills.length) {
@@ -594,7 +327,7 @@ function renderResults() {
   }
 
   const effects = activeEffects(idx, loadout());
-  const result = calculate(idx, { targets: state.targets, routes: state.routes, effects, prefer: state.prefer, stock: state.useStock ? state.stock : {} });
+  const result = calculate(idx, { targets: state.targets, routes: state.routes, effects, prefer: state.prefer, stock: combinedStock() });
   const key = planKey(result);
   if (state.done.plan !== key) state.done = { plan: key, steps: [] };
   const mining = haulFacts(result, effects, 'Mining');
@@ -637,7 +370,65 @@ function renderSummary(result, mining) {
       : null,
     h('div', { class: 'summary-actions' },
       h('button', { class: 'small', onclick: () => copy(planLink(), t('share.linkDone')) }, '🔗 ', t('share.link')),
-      h('button', { class: 'small', onclick: () => copy(planText(result, mining), t('share.listDone')) }, '📋 ', t('share.list'))));
+      h('button', { class: 'small', onclick: () => copy(planText(result, mining), t('share.listDone')) }, '📋 ', t('share.list')),
+      h('span', { class: 'spacer' }),
+      h('button', { class: 'small primary', onclick: () => finishPlan(result) }, '✓ ', t('finish.button'))));
+}
+
+// ---------------------------------------------------------------------------
+// plan done: take the used stock out of the storages, put the results in
+// ---------------------------------------------------------------------------
+function finishPlan(result) {
+  const take = allocate(result.fromStock);
+  const all = storages();
+  const target = all.find((s) => s.key === state.lastTarget) ?? all.find((s) => s.group !== 'loc') ?? all[0];
+  const putIn = h('input', { type: 'checkbox', checked: !!all.length });
+  const putSurplus = h('input', { type: 'checkbox', checked: !!all.length && result.surplus.length > 0 });
+  const where = h('select', { value: target?.key ?? '' }, ...all.map((s) => h('option', { value: s.key }, s.name)));
+  const clear = h('input', { type: 'checkbox', checked: true });
+  const lines = (list) => h('ul', { class: 'finish-list' }, ...list.map((l) => h('li', {}, chip(l.itemId, l.qty), l.key ? h('span', { class: 'muted small' }, ` ${storageName(l.key)}`) : null)));
+
+  const dlg = dialog(h('form', {
+    method: 'dialog',
+    class: 'dialog-form finish',
+    onsubmit: (e) => {
+      if (e.submitter?.value !== 'apply') return;
+      takeFromStock(take);
+      let added = 0;
+      if (where.value && (putIn.checked || putSurplus.checked)) {
+        state.lastTarget = where.value;
+        if (putIn.checked) for (const x of state.targets) putIntoStock(where.value, x.itemId, x.qty);
+        if (putSurplus.checked) for (const x of result.surplus) putIntoStock(where.value, x.itemId, x.qty);
+        added = (putIn.checked ? state.targets.length : 0) + (putSurplus.checked ? result.surplus.length : 0);
+      }
+      if (clear.checked) {
+        state.targets = [];
+        state.done = { plan: '', steps: [] };
+      }
+      save();
+      renderAll();
+      toast(t('finish.done', { taken: take.length, added }));
+    },
+  },
+  h('h2', {}, t('finish.title')),
+  h('p', { class: 'muted small' }, t('finish.help')),
+  take.length
+    ? [h('h3', {}, t('finish.take')), lines(take)]
+    : h('p', { class: 'muted small' }, t('finish.nothingTaken')),
+  all.length
+    ? [
+      h('label', { class: 'check-row' }, putIn, t('finish.putTargets')),
+      lines(state.targets.map((x) => ({ itemId: x.itemId, qty: x.qty }))),
+      result.surplus.length ? h('label', { class: 'check-row' }, putSurplus, t('finish.putSurplus', { n: result.surplus.length })) : null,
+      h('label', { class: 'field' }, h('span', { class: 'muted small' }, t('finish.where')), where),
+    ]
+    : h('p', { class: 'muted small' }, t('finish.noStorage')),
+  h('label', { class: 'check-row' }, clear, t('finish.clear')),
+  h('div', { class: 'dialog-actions' },
+    h('span', { class: 'spacer' }),
+    h('button', { type: 'submit', value: 'cancel', formnovalidate: true }, t('account.cancel')),
+    h('button', { type: 'submit', value: 'apply', class: 'primary' }, t('finish.apply')))));
+  dlg.querySelector('button.primary')?.focus();
 }
 
 function sourceLabel(item) {
@@ -683,16 +474,19 @@ function renderGather(result, mining) {
 // what the plan takes from the player's stock
 function renderFromStock(result) {
   if (!result.fromStock.length) return null;
+  const where = allocate(result.fromStock);
+  const total = combinedStock();
   return h('div', { class: 'gather-group src-stock' },
     h('h3', {}, t('stock.fromStock')),
     h('ul', {}, ...[...result.fromStock].sort((a, b) => byName(idx.items.get(a.itemId), idx.items.get(b.itemId))).map((r) => {
       const item = idx.items.get(r.itemId);
-      const have = state.stock[r.itemId] ?? 0;
+      const places = where.filter((w) => w.itemId === r.itemId)
+        .map((w) => `${storageName(w.key)}: ${fmt(w.qty)}`);
       return h('li', {},
         icon(item, 'm'),
         h('div', { class: 'grow' },
           h('div', {}, h('b', {}, fmt(r.qty)), ' ', tName(item)),
-          h('div', { class: 'muted small' }, t('stock.ofHave', { have: fmt(have) }))));
+          h('div', { class: 'muted small' }, [t('stock.ofHave', { have: fmt(total[r.itemId] ?? 0) }), ...places].join(' · '))));
     })),
     h('p', { class: 'muted small' }, t('stock.fromStockHelp')));
 }
@@ -795,7 +589,7 @@ function planText(result, mining) {
   const lines = [`**${t('list.header')}**: ${state.targets.map((x) => `${fmt(x.qty)}× ${itemName(x.itemId)}`).join(', ')}`, ''];
   if (result.fromStock.length) {
     lines.push(`__${t('stock.fromStock')}__`);
-    for (const o of result.fromStock) lines.push(`- ${fmt(o.qty)}× ${itemName(o.itemId)}`);
+    for (const o of allocate(result.fromStock)) lines.push(`- ${fmt(o.qty)}× ${itemName(o.itemId)} (${storageName(o.key)})`);
     lines.push('');
   }
   lines.push(`__${t('list.gather')}__`);
@@ -845,14 +639,60 @@ function renderAccountPanel() {
     h('p', { class: 'small' }, h('a', { href: 'privacy.html' }, t('account.privacy'))));
 }
 
+// ---------------------------------------------------------------------------
+// tabs: calculator (#), stock (#stock), ships (#ships)
+// ---------------------------------------------------------------------------
+const TABS = ['calc', 'stock', 'ships'];
+
+function renderTabs() {
+  const stockCount = new Set(Object.values(state.stock).flatMap((box) => Object.keys(box))).size;
+  const badge = { calc: state.targets.length, stock: stockCount, ships: state.ships.length };
+  els.tabs.replaceChildren(...TABS.map((tab) => h('a', {
+    href: tab === 'calc' ? '#' : `#${tab}`,
+    class: `tab${view === tab ? ' on' : ''}`,
+    'aria-current': view === tab ? 'page' : null,
+    onclick: (e) => {
+      if (tab !== 'calc') return;
+      e.preventDefault();
+      showView('calc');
+    },
+  }, t(`tab.${tab}`), badge[tab] ? h('span', { class: 'count' }, String(badge[tab])) : null)));
+}
+
+function viewFromHash() {
+  const hash = location.hash;
+  if (hash === '#stock') return 'stock';
+  if (hash === '#ships') return 'ships';
+  return 'calc';
+}
+
+function showView(next) {
+  if (next === 'calc' && (location.hash === '#stock' || location.hash === '#ships')) {
+    history.pushState(null, '', location.pathname + location.search);
+  } else if (next !== 'calc' && location.hash !== `#${next}`) {
+    history.pushState(null, '', `#${next}`);
+  }
+  const changed = view !== next;
+  view = next;
+  renderAll();
+  if (changed) window.scrollTo({ top: 0 });
+}
+
 function renderAll() {
-  renderAccountPanel();
-  renderDatalist();
-  renderTargets();
-  renderStock();
-  renderShip();
-  renderPrefer();
-  renderResults();
+  renderTabs();
+  els.calc.hidden = view !== 'calc';
+  els.stockView.hidden = view !== 'stock';
+  els.shipsView.hidden = view !== 'ships';
+  if (view === 'stock') renderStockTab(els.stockView);
+  else if (view === 'ships') renderShipsTab(els.shipsView);
+  else {
+    renderAccountPanel();
+    renderTargets();
+    renderStockSummary(els.stock);
+    renderShip();
+    renderPrefer();
+    renderResults();
+  }
 }
 
 async function start() {
@@ -866,27 +706,58 @@ async function start() {
     return;
   }
   idx = buildIndex(db);
+  ctx.idx = idx;
+  Object.assign(app, {
+    changed: update,
+    renderAll,
+    show: showView,
+    clean: cleanState,
+  });
   restore();
   els.datalist = h('datalist', { id: 'dl-items' });
+  els.tabs = h('nav', { class: 'tabs', 'aria-label': t('tab.label') });
   els.targets = h('section', { class: 'panel' });
   els.ship = h('section', { class: 'panel' });
   els.prefer = h('section', { class: 'panel' });
   els.results = h('div', { class: 'results' });
   els.account = h('section', { class: 'panel account-panel' });
   els.stock = h('section', { class: 'panel stock-panel' });
-  root.replaceChildren(els.datalist, h('aside', { class: 'side' }, els.targets, els.stock, els.prefer, els.ship, els.account), els.results);
+  els.calc = h('div', { class: 'calc' }, h('aside', { class: 'side' }, els.targets, els.stock, els.prefer, els.ship, els.account), els.results);
+  els.stockView = h('div', { class: 'tab-view stock-view' });
+  els.shipsView = h('div', { class: 'tab-view ships-view' });
+  root.replaceChildren(els.datalist, els.tabs, els.calc, els.stockView, els.shipsView);
+  renderDatalist();
+  view = viewFromHash();
   renderAll();
   onLangChange(() => {
+    renderDatalist();
+    els.tabs.setAttribute('aria-label', t('tab.label'));
     renderAll();
-    setSyncStatus(sync.status);
+    setSyncStatus();
   });
   await accountReady;
   onUser(userChanged);
   window.addEventListener('hashchange', () => {
-    if (!location.hash.startsWith('#plan=')) return;
-    readSharedPlan();
-    save();
-    renderAll();
+    if (location.hash.startsWith('#plan=')) {
+      readSharedPlan();
+      save();
+      view = 'calc';
+      renderAll();
+      return;
+    }
+    const next = viewFromHash();
+    if (next !== view) {
+      view = next;
+      renderAll();
+      window.scrollTo({ top: 0 });
+    }
+  });
+  window.addEventListener('popstate', () => {
+    const next = viewFromHash();
+    if (next !== view) {
+      view = next;
+      renderAll();
+    }
   });
 }
 

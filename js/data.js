@@ -28,6 +28,7 @@ export const TABLE_ORDER = {
   modules: ['id'],
   skills: ['id'],
   effects: ['id'],
+  storage_locations: ['sort', 'name'],
 };
 
 export const db = Object.fromEntries(Object.keys(TABLE_ORDER).map((t) => [t, []]));
