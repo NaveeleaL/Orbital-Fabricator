@@ -1,7 +1,7 @@
 // Account sync (only with the optional Discord login).
 //   player_settings   ship, modules, skills, preferences, recipe choices
 //   player_storages   the player's own storages
-//   player_ships      saved ships with their fitting
+//   player_ships      saved ships and fittings with their modules (and which are switched off)
 //   player_inventory  stock: one row per storage and item
 // Only rows that changed since the last upload are sent.
 import { supabase } from '../supabase.js';
@@ -19,7 +19,7 @@ const TABLES = {
   },
   player_ships: {
     rows: () => state.ships.map((s, i) => ({
-      id: s.id, ship_id: s.shipId, name: s.name, note: s.note || null, modules: s.modules ?? {}, as_storage: !!s.asStorage, sort: i,
+      id: s.id, ship_id: s.shipId, name: s.name, note: s.note || null, modules: s.modules ?? {}, module_off: s.off ?? {}, as_storage: !!s.asStorage, sort: i,
     })),
     key: (r) => r.id,
   },
@@ -136,7 +136,7 @@ async function pullAccount(user) {
   const [settings, storages, ships, inventory] = await Promise.all([
     supabase.from('player_settings').select('calc').eq('user_id', user.id).maybeSingle(),
     supabase.from('player_storages').select('id, kind, name, note, sort').eq('user_id', user.id).order('sort'),
-    supabase.from('player_ships').select('id, ship_id, name, note, modules, as_storage, sort').eq('user_id', user.id).order('sort'),
+    supabase.from('player_ships').select('id, ship_id, name, note, modules, module_off, as_storage, sort').eq('user_id', user.id).order('sort'),
     supabase.from('player_inventory').select('storage, item_id, qty').eq('user_id', user.id),
   ]);
   if (currentUser()?.id !== user.id) return;
@@ -157,7 +157,7 @@ async function pullAccount(user) {
   if (hasData) {
     state.storages = storages.data.map((r) => ({ id: r.id, kind: r.kind, name: r.name, note: r.note ?? '' }));
     state.ships = ships.data.map((r) => ({
-      id: r.id, shipId: r.ship_id, name: r.name, note: r.note ?? '', modules: r.modules ?? {}, asStorage: r.as_storage,
+      id: r.id, shipId: r.ship_id, name: r.name, note: r.note ?? '', modules: r.modules ?? {}, off: r.module_off ?? {}, asStorage: r.as_storage,
     }));
     state.stock = {};
     for (const r of inventory.data) (state.stock[r.storage] ??= {})[r.item_id] = Number(r.qty);
@@ -171,7 +171,7 @@ async function pullAccount(user) {
       ? {
         player_storages: rowsMap('player_storages', storages.data.map((r) => ({ id: r.id, kind: r.kind, name: r.name, note: r.note, sort: r.sort }))),
         player_ships: rowsMap('player_ships', ships.data.map((r) => ({
-          id: r.id, ship_id: r.ship_id, name: r.name, note: r.note, modules: r.modules ?? {}, as_storage: r.as_storage, sort: r.sort,
+          id: r.id, ship_id: r.ship_id, name: r.name, note: r.note, modules: r.modules ?? {}, module_off: r.module_off ?? {}, as_storage: r.as_storage, sort: r.sort,
         }))),
         player_inventory: rowsMap('player_inventory', inventory.data.map((r) => ({ storage: r.storage, item_id: r.item_id, qty: Number(r.qty) }))),
       }

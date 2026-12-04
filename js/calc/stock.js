@@ -379,7 +379,15 @@ function fillCard(card, s) {
       t('stock.useThis')),
     h('span', { class: 'spacer' }),
     s.group === 'own' ? h('button', { class: 'ghost small', onclick: () => editStorage(s.ref) }, t('stock.edit')) : null,
-    s.group === 'ship' ? h('a', { class: 'button ghost small', href: '#ships' }, t('stock.editShip')) : null,
+    s.group === 'ship'
+      ? h('button', {
+        class: 'ghost small',
+        onclick: () => {
+          state.fitterId = s.ref.id;
+          app.show('fitter');
+        },
+      }, t('stock.editShip'))
+      : null,
     count
       ? h('button', {
         type: 'button',

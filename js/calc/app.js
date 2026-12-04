@@ -11,6 +11,7 @@ import {
   storages, knownKeys, combinedStock, allocate, takeFromStock, putIntoStock, storageName, renderStockSummary, renderStockTab,
 } from './stock.js';
 import { renderShipsTab, activeShip, useShip, saveCalcShip } from './ships.js';
+import { renderFitterTab } from './fitter.js';
 import { scheduleSync, setSyncStatus, userChanged } from './sync.js';
 
 const root = document.getElementById('calc');
@@ -52,8 +53,10 @@ function cleanState() {
     name: String(s.name).slice(0, 80),
     note: String(s.note ?? '').slice(0, 500),
     modules: isObj(s.modules) ? s.modules : {},
+    off: isObj(s.off) ? s.off : {},
     asStorage: s.asStorage !== false,
   }));
+  if (!state.ships.some((s) => s.id === state.fitterId)) state.fitterId = state.ships[0]?.id ?? null;
   const keys = knownKeys();
   const stock = {};
   for (const [key, items] of Object.entries(isObj(state.stock) ? state.stock : {})) {
@@ -640,9 +643,9 @@ function renderAccountPanel() {
 }
 
 // ---------------------------------------------------------------------------
-// tabs: calculator (#), stock (#stock), ships (#ships)
+// tabs: calculator (#), stock (#stock), ships (#ships), fitter (#fitter)
 // ---------------------------------------------------------------------------
-const TABS = ['calc', 'stock', 'ships'];
+const TABS = ['calc', 'stock', 'ships', 'fitter'];
 
 function renderTabs() {
   const stockCount = new Set(Object.values(state.stock).flatMap((box) => Object.keys(box))).size;
@@ -660,14 +663,12 @@ function renderTabs() {
 }
 
 function viewFromHash() {
-  const hash = location.hash;
-  if (hash === '#stock') return 'stock';
-  if (hash === '#ships') return 'ships';
-  return 'calc';
+  const tab = location.hash.slice(1);
+  return TABS.includes(tab) ? tab : 'calc';
 }
 
 function showView(next) {
-  if (next === 'calc' && (location.hash === '#stock' || location.hash === '#ships')) {
+  if (next === 'calc' && TABS.includes(location.hash.slice(1))) {
     history.pushState(null, '', location.pathname + location.search);
   } else if (next !== 'calc' && location.hash !== `#${next}`) {
     history.pushState(null, '', `#${next}`);
@@ -683,8 +684,10 @@ function renderAll() {
   els.calc.hidden = view !== 'calc';
   els.stockView.hidden = view !== 'stock';
   els.shipsView.hidden = view !== 'ships';
+  els.fitterView.hidden = view !== 'fitter';
   if (view === 'stock') renderStockTab(els.stockView);
   else if (view === 'ships') renderShipsTab(els.shipsView);
+  else if (view === 'fitter') renderFitterTab(els.fitterView);
   else {
     renderAccountPanel();
     renderTargets();
@@ -725,7 +728,8 @@ async function start() {
   els.calc = h('div', { class: 'calc' }, h('aside', { class: 'side' }, els.targets, els.stock, els.prefer, els.ship, els.account), els.results);
   els.stockView = h('div', { class: 'tab-view stock-view' });
   els.shipsView = h('div', { class: 'tab-view ships-view' });
-  root.replaceChildren(els.datalist, els.tabs, els.calc, els.stockView, els.shipsView);
+  els.fitterView = h('div', { class: 'tab-view fitter-view' });
+  root.replaceChildren(els.datalist, els.tabs, els.calc, els.stockView, els.shipsView, els.fitterView);
   renderDatalist();
   view = viewFromHash();
   renderAll();

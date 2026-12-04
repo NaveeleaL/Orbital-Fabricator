@@ -10,8 +10,11 @@ export const STORE_KEY = 'orbital-fabricator:calc:v1';
 //   stock     { [storageKey]: { [itemId]: amount } }
 //             storageKey: "loc:<storage_locations.id>", "own:<id>", "ship:<id>"
 //   storages  the player's own storages  [{ id, kind: 'station'|'ship', name, note }]
-//   ships     the player's ships         [{ id, shipId, name, note, modules, asStorage }]
+//   ships     the player's ships and fittings [{ id, shipId, name, note, modules, off, asStorage }]
+//             modules { [slotType]: [moduleId|null] }, off the same shape: true = switched off
+//             asStorage true = a real ship (cargo counts as storage), false = a fitting
 //   stockOff  { [storageKey]: true } storages not used for plans
+//   fitterId  the ship open in the fitter
 export const state = {
   targets: [],
   routes: {},
@@ -24,6 +27,7 @@ export const state = {
   storages: [],
   ships: [],
   stockOff: {},
+  fitterId: null,
   hideEmpty: false,
   lastTarget: null,
   done: { plan: '', steps: [] },

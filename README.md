@@ -19,7 +19,7 @@ taking your ship, modules and (later) skills into account.
 
 | Path | Content |
 |---|---|
-| `index.html`, `js/calc/` | Calculator with three tabs: Calculator (`app.js`; the calculation itself is in `engine.js`), Stock (`stock.js`) and Ships (`ships.js`). `shared.js` holds the state and small helpers, `sync.js` the account sync |
+| `index.html`, `js/calc/` | Calculator with four tabs: Calculator (`app.js`; the calculation itself is in `engine.js`), Storage (`stock.js`), Ships (`ships.js`, overview of saved ships and fittings) and Fitter (`fitter.js`; the ship values with switched-on modules are computed in `fit-stats.js`). `shared.js` holds the state and small helpers, `sync.js` the account sync |
 | `editor.html`, `js/editor/` | Data editor for the team (login required) |
 | `js/account.js`, `js/account-ui.js` | Optional player login with Discord: login button, account menu, delete account. Players' own data lives in `player_settings`, `player_storages`, `player_ships` and `player_inventory` (migrations 008 and 009), visible only to themselves. The game's fixed storage places are game data in `storage_locations` |
 | `privacy.html`, `js/privacy.js` | Privacy page (English and German) |
