@@ -116,6 +116,11 @@ input.qty { width: 5.5rem; flex: none; }
 
 .results .empty { padding: 3.5rem 1rem; text-align: center; justify-items: center; }
 .empty-mark { font-size: 2.6rem; color: var(--accent); line-height: 1; }
+.intro-nologin { font-weight: 600; color: var(--accent); }
+
+.account-panel { border-style: dashed; }
+.account-panel[hidden] { display: none; }
+.account-panel .discord-login { justify-self: start; }
 
 .summary {
   display: grid;
@@ -271,6 +276,10 @@ input.qty { width: 5.5rem; flex: none; }
 .routes-block[open] summary h2::before { content: '▾'; }
 .routes { display: grid; gap: .4rem; }
 .route-item { flex: 0 0 38%; display: flex; align-items: center; gap: .45rem; }
+
+@media (max-width: 560px) {
+  .topbar .editor-link { display: none; }
+}
 
 @media (max-width: 860px) {
   .calc { grid-template-columns: 1fr; padding: .6rem; }

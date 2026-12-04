@@ -9,6 +9,33 @@ export default {
   'page.editorLogin': 'Editor login',
   'page.loading': 'Loading data …',
   'page.loadError': 'Could not load data: {error}',
+  'footer.fan': 'Fan project – not an official offer of the SpaceGame developers.',
+
+  // account (optional Discord login)
+  'account.login': 'Log in with Discord',
+  'account.loginShort': 'Discord login',
+  'account.optionalHint': 'Optional – the calculator works without logging in.',
+  'account.panelTitle': 'Account (optional)',
+  'account.noLoginNeeded': 'The calculator works completely without logging in.',
+  'account.benefit': 'Everything you set up stays saved in this browser anyway. With a Discord login your ship, modules, skills, processing and recipe choices are also saved in your account, so you have them on every device. Inventory and fittings are coming next.',
+  'account.privacy': 'Privacy',
+  'account.loggedInAs': 'Logged in as {name}',
+  'account.sync.loading': 'Loading your settings …',
+  'account.sync.saving': 'Saving …',
+  'account.sync.saved': 'Your settings are saved in your account.',
+  'account.sync.error': 'Saving did not work – it is tried again with your next change.',
+  'account.logout': 'Log out',
+  'account.loggedOut': 'Logged out. The calculator keeps working as before.',
+  'account.loginFailed': 'Login did not work: {error}',
+  'account.delete': 'Delete account',
+  'account.deleteTitle': 'Delete your account?',
+  'account.deleteText': 'Your account and everything saved in it are deleted right away. This cannot be undone. The calculator keeps working without login, and what is saved in this browser stays.',
+  'account.deleteConfirm': 'Delete for good',
+  'account.cancel': 'Cancel',
+  'account.deleted': 'Your account has been deleted.',
+  'account.deleteFailed': 'Deleting did not work: {error}',
+  'privacy.title': 'Privacy · Orbital Fabricator',
+  'privacy.back': '← Back to the calculator',
 
   // targets
   'targets.title': 'What do you want to make?',
@@ -31,6 +58,7 @@ export default {
 
   // empty state
   'intro.text': 'Choose on the left what you want to make. You get the materials to mine or buy, every crafting step in order, and where to do it.',
+  'intro.noLogin': 'No account needed – just start.',
   'intro.stats': '{items} items · {recipes} recipes in the database',
 
   // 1. gather
@@ -127,6 +155,8 @@ export default {
   'ed.noRights.title': 'No editor rights',
   'ed.noRights.text': 'You are logged in as {email}, but this account is not registered as an editor yet. Ask the admin to add you.',
   'ed.logout': 'Log out',
+  'ed.login.or': 'or, if your editor account uses the same email as Discord:',
+  'ed.noRights.player': 'Logged in as a player? Your account works in the calculator – the editor is only for the data team.',
   'ed.tag': 'Editor',
 
   'ed.unsaved': 'You have unsaved changes. Discard them?',

@@ -7,6 +7,33 @@ export default {
   'page.editorLogin': 'Editor-Login',
   'page.loading': 'Daten werden geladen …',
   'page.loadError': 'Daten konnten nicht geladen werden: {error}',
+  'footer.fan': 'Fanprojekt – kein offizielles Angebot der SpaceGame-Entwickler.',
+
+  // Konto (optionaler Discord-Login)
+  'account.login': 'Mit Discord anmelden',
+  'account.loginShort': 'Discord-Login',
+  'account.optionalHint': 'Freiwillig – der Rechner funktioniert auch ohne Login.',
+  'account.panelTitle': 'Konto (freiwillig)',
+  'account.noLoginNeeded': 'Der Rechner funktioniert komplett ohne Login.',
+  'account.benefit': 'Alles, was du einstellst, bleibt sowieso in diesem Browser gespeichert. Mit Discord-Login werden Schiff, Module, Skills, Verarbeitung und Rezeptwahl zusätzlich in deinem Konto gespeichert – so hast du sie auf jedem Gerät. Als Nächstes kommen Lager und Fittings dazu.',
+  'account.privacy': 'Datenschutz',
+  'account.loggedInAs': 'Angemeldet als {name}',
+  'account.sync.loading': 'Lade deine Einstellungen …',
+  'account.sync.saving': 'Speichert …',
+  'account.sync.saved': 'Deine Einstellungen sind in deinem Konto gespeichert.',
+  'account.sync.error': 'Speichern hat nicht geklappt – wird bei deiner nächsten Änderung erneut versucht.',
+  'account.logout': 'Abmelden',
+  'account.loggedOut': 'Abgemeldet. Der Rechner funktioniert weiter wie bisher.',
+  'account.loginFailed': 'Anmelden hat nicht geklappt: {error}',
+  'account.delete': 'Konto löschen',
+  'account.deleteTitle': 'Konto löschen?',
+  'account.deleteText': 'Dein Konto und alles, was darin gespeichert ist, wird sofort gelöscht. Das kann nicht rückgängig gemacht werden. Der Rechner funktioniert danach weiter ohne Login, und was in diesem Browser gespeichert ist, bleibt erhalten.',
+  'account.deleteConfirm': 'Endgültig löschen',
+  'account.cancel': 'Abbrechen',
+  'account.deleted': 'Dein Konto wurde gelöscht.',
+  'account.deleteFailed': 'Löschen hat nicht geklappt: {error}',
+  'privacy.title': 'Datenschutz · Orbital Fabricator',
+  'privacy.back': '← Zurück zum Rechner',
 
   // Ziele
   'targets.title': 'Was willst du herstellen?',
@@ -29,6 +56,7 @@ export default {
 
   // Startansicht
   'intro.text': 'Wähle links, was du herstellen willst. Du bekommst die Materialien zum Abbauen oder Kaufen, alle Herstellungsschritte in der richtigen Reihenfolge und wo du sie erledigst.',
+  'intro.noLogin': 'Kein Konto nötig – einfach loslegen.',
   'intro.stats': '{items} Items · {recipes} Rezepte in der Datenbank',
 
   // 1. Beschaffen
@@ -124,6 +152,8 @@ export default {
   'ed.noRights.title': 'Keine Editor-Rechte',
   'ed.noRights.text': 'Du bist als {email} eingeloggt, aber dieses Konto ist noch nicht als Editor eingetragen. Bitte den Admin, dich hinzuzufügen.',
   'ed.logout': 'Ausloggen',
+  'ed.login.or': 'oder, wenn dein Editor-Konto dieselbe E-Mail wie Discord hat:',
+  'ed.noRights.player': 'Als Spieler angemeldet? Dein Konto funktioniert im Rechner – der Editor ist nur für das Daten-Team.',
   'ed.tag': 'Editor',
 
   'ed.unsaved': 'Du hast ungespeicherte Änderungen. Verwerfen?',

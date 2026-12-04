@@ -3,6 +3,8 @@ import { h, toast } from '../dom.js';
 import { db, load, nameOf, imageUrl, itemPicture, IMAGE_BUCKET } from '../data.js';
 import { ENTITIES, NAV, TABLE_LABELS, buildEntities } from './entities.js';
 import { t, locale, onLangChange, languageSelect, translatePage } from '../i18n.js';
+import { displayName } from '../account.js';
+import { loginButton } from '../account-ui.js';
 import {
   TARGET_KINDS, toRawAll, defaultsRaw, buildPayload, diff, keyObj, keyStr, friendlyError,
 } from './form.js';
@@ -58,6 +60,8 @@ function showLogin(message = '') {
   h('div', { class: 'login-head' }, h('h1', {}, 'Orbital Fabricator'), languageSelect()),
   h('p', { class: 'muted' }, t('ed.login.subtitle')),
   email, pw, btn, err,
+  h('p', { class: 'muted small login-or' }, t('ed.login.or')),
+  loginButton(),
   h('p', { class: 'muted small' }, h('a', { href: './' }, t('ed.login.back'))));
   root.replaceChildren(h('div', { class: 'center' }, form));
   email.focus();
@@ -72,8 +76,11 @@ async function enter(user) {
     state.screen = 'norights';
     root.replaceChildren(h('div', { class: 'center' }, h('div', { class: 'card' },
       h('h2', {}, t('ed.noRights.title')),
-      h('p', {}, t('ed.noRights.text', { email: user.email })),
-      h('button', { onclick: logout }, t('ed.logout')))));
+      h('p', {}, t('ed.noRights.text', { email: user.email ?? displayName(user) })),
+      h('p', { class: 'muted small' }, t('ed.noRights.player')),
+      h('div', { class: 'account-actions' },
+        h('a', { class: 'button', href: './' }, t('ed.login.back')),
+        h('button', { onclick: logout }, t('ed.logout'))))));
     return;
   }
   await openEditor(editor);

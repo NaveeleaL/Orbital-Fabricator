@@ -1,5 +1,8 @@
 import { h, toast } from '../dom.js';
+import { supabase } from '../supabase.js';
 import { db, load, imageUrl, picturePath } from '../data.js';
+import { currentUser, onUser, loginWithDiscord } from '../account.js';
+import { startAccountUi, setAccountStatus } from '../account-ui.js';
 import { t, tName, locale, onLangChange, languageSelect, translatePage } from '../i18n.js';
 import { buildIndex, activeEffects, applyStat, shipStat, calculate } from './engine.js';
 
@@ -74,6 +77,13 @@ async function copy(text, done) {
 
 function save() {
   localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  scheduleSync();
+}
+
+// drop references to things that no longer exist
+function cleanState() {
+  state.targets = state.targets.filter((x) => idx.items.has(x.itemId));
+  if (state.shipId != null && !db.ships.some((s) => s.id === state.shipId)) state.shipId = null;
 }
 
 function restore() {
@@ -84,9 +94,76 @@ function restore() {
     /* ignore broken storage */
   }
   readSharedPlan();
-  // drop references to things that no longer exist
-  state.targets = state.targets.filter((x) => idx.items.has(x.itemId));
-  if (state.shipId != null && !db.ships.some((s) => s.id === state.shipId)) state.shipId = null;
+  cleanState();
+}
+
+// ---------------------------------------------------------------------------
+// account sync (only with the optional Discord login): ship, modules,
+// skills, preference and recipe choices are kept in the player's account
+// ---------------------------------------------------------------------------
+const SYNCED = ['shipId', 'modules', 'skills', 'prefer', 'routes'];
+const sync = { last: null, timer: null, status: '' };
+const syncedPart = () => JSON.stringify(Object.fromEntries(SYNCED.map((k) => [k, state[k]])));
+
+function setSyncStatus(status) {
+  sync.status = status;
+  setAccountStatus(status ? t(`account.sync.${status}`) : '', status === 'error');
+}
+
+function scheduleSync() {
+  if (!currentUser() || sync.last === null) return; // not logged in / not loaded yet
+  if (syncedPart() === sync.last) return;
+  clearTimeout(sync.timer);
+  setSyncStatus('saving');
+  sync.timer = setTimeout(pushSettings, 1200);
+}
+
+async function pushSettings() {
+  const user = currentUser();
+  if (!user) return;
+  const data = syncedPart();
+  const { error } = await supabase.from('player_settings')
+    .upsert({ user_id: user.id, calc: JSON.parse(data), updated_at: new Date().toISOString() });
+  if (currentUser()?.id !== user.id) return;
+  if (error) {
+    setSyncStatus('error');
+    return;
+  }
+  sync.last = data;
+  setSyncStatus(syncedPart() === data ? 'saved' : 'saving');
+  if (syncedPart() !== data) scheduleSync();
+}
+
+async function pullSettings(user) {
+  sync.last = null;
+  setSyncStatus('loading');
+  const { data, error } = await supabase.from('player_settings').select('calc').eq('user_id', user.id).maybeSingle();
+  if (currentUser()?.id !== user.id) return;
+  if (error) {
+    setSyncStatus('error');
+    return;
+  }
+  if (data?.calc && Object.keys(data.calc).length) {
+    // the account wins over this browser
+    for (const k of SYNCED) if (k in data.calc) state[k] = data.calc[k];
+    cleanState();
+    sync.last = syncedPart();
+    save();
+    renderAll();
+    setSyncStatus('saved');
+  } else {
+    // first login: take over what is set up in this browser
+    sync.last = '';
+    scheduleSync();
+  }
+}
+
+function userChanged(user) {
+  clearTimeout(sync.timer);
+  sync.last = null;
+  setSyncStatus('');
+  renderAccountPanel();
+  if (user) pullSettings(user);
 }
 
 function update() {
@@ -317,6 +394,7 @@ function renderResults() {
       h('div', { class: 'empty-mark' }, '⚙'),
       h('h2', {}, 'Orbital Fabricator'),
       h('p', { class: 'muted' }, t('intro.text')),
+      h('p', { class: 'intro-nologin' }, t('intro.noLogin')),
       h('p', { class: 'muted small' }, t('intro.stats', { items: db.items.length, recipes: db.recipes.length }))));
     return;
   }
@@ -527,7 +605,32 @@ function planText(result, mining) {
 // ---------------------------------------------------------------------------
 // start
 // ---------------------------------------------------------------------------
+// sidebar note: the calculator needs no login; the login only adds saving
+function renderAccountPanel() {
+  if (!els.account) return;
+  els.account.hidden = !!currentUser();
+  if (currentUser()) return;
+  els.account.replaceChildren(
+    h('h2', {}, t('account.panelTitle')),
+    h('p', {}, h('b', {}, t('account.noLoginNeeded'))),
+    h('p', { class: 'muted small' }, t('account.benefit')),
+    h('button', {
+      type: 'button',
+      class: 'discord-login',
+      onclick: async (e) => {
+        e.currentTarget.disabled = true;
+        const { error } = await loginWithDiscord();
+        if (error) {
+          e.currentTarget.disabled = false;
+          toast(t('account.loginFailed', { error: error.message }), 'error');
+        }
+      },
+    }, t('account.login')),
+    h('p', { class: 'small' }, h('a', { href: 'privacy.html' }, t('account.privacy'))));
+}
+
 function renderAll() {
+  renderAccountPanel();
   renderDatalist();
   renderTargets();
   renderShip();
@@ -538,6 +641,7 @@ function renderAll() {
 async function start() {
   document.getElementById('lang')?.replaceChildren(languageSelect());
   translatePage();
+  const accountReady = startAccountUi(document.getElementById('account')).catch(() => {});
   try {
     await load();
   } catch (e) {
@@ -551,9 +655,15 @@ async function start() {
   els.ship = h('section', { class: 'panel' });
   els.prefer = h('section', { class: 'panel' });
   els.results = h('div', { class: 'results' });
-  root.replaceChildren(els.datalist, h('aside', { class: 'side' }, els.targets, els.prefer, els.ship), els.results);
+  els.account = h('section', { class: 'panel account-panel' });
+  root.replaceChildren(els.datalist, h('aside', { class: 'side' }, els.targets, els.prefer, els.ship, els.account), els.results);
   renderAll();
-  onLangChange(renderAll);
+  onLangChange(() => {
+    renderAll();
+    setSyncStatus(sync.status);
+  });
+  await accountReady;
+  onUser(userChanged);
   window.addEventListener('hashchange', () => {
     if (!location.hash.startsWith('#plan=')) return;
     readSharedPlan();
