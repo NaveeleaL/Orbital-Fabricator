@@ -9,7 +9,7 @@ export default {
   'page.editorLogin': 'Editor login',
   'page.loading': 'Loading data …',
   'page.loadError': 'Could not load data: {error}',
-  'footer.fan': 'Fan project – not an official offer of the SpaceGame developers.',
+  'footer.fan': 'Fan project – not an official offer of Space-Game.gg or MonkeyCab.',
 
   // account (optional Discord login)
   'account.login': 'Log in with Discord',
