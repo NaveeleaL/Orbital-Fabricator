@@ -42,6 +42,7 @@ export default {
   'col.volume': 'Volume',
   'source.none': 'No recipe yet',
   'gather.toMine': 'To mine: {volume} m³',
+  'gather.toLoot': 'To collect: {volume} m³',
   'gather.someUnknown': '(some volumes unknown)',
   'gather.selectShip': 'select your ship to see the number of trips',
   'gather.trips': 'Cargo hold: {cargo} m³ → {n} trips',

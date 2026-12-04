@@ -293,13 +293,13 @@ function warningText({ key, params }) {
   });
 }
 
-// what has to be mined, and how many flights that is
-function miningFacts(result, effects) {
+// what has to be mined (or looted) and carried home, and how many flights that is
+function haulFacts(result, effects, source = 'Mining') {
   let volume = 0;
   let known = true;
   for (const o of result.obtain) {
     const item = idx.items.get(o.itemId);
-    if (item?.source !== 'Mining') continue;
+    if (item?.source !== source) continue;
     if (item.volume == null) known = false;
     else volume += item.volume * o.qty;
   }
@@ -325,7 +325,8 @@ function renderResults() {
   const result = calculate(idx, { targets: state.targets, routes: state.routes, effects, prefer: state.prefer });
   const key = planKey(result);
   if (state.done.plan !== key) state.done = { plan: key, steps: [] };
-  const mining = miningFacts(result, effects);
+  const mining = haulFacts(result, effects, 'Mining');
+  mining.loot = haulFacts(result, effects, 'Loot');
 
   els.results.replaceChildren(...[
     renderSummary(result, mining),
@@ -388,9 +389,10 @@ function renderGather(result, mining) {
     h('h2', {}, t('gather.title')),
     h('div', { class: 'gather' }, ...sorted.map(([src, rows]) => {
       const first = idx.items.get(rows[0].itemId);
-      const foot = src === 'Mining'
-        ? [t('gather.toMine', { volume: fmt(mining.volume) }), mining.known ? null : t('gather.someUnknown'),
-          mining.trips ? t('gather.trips', { cargo: fmt(mining.cargo), n: mining.trips }) : t('gather.selectShip')].filter(Boolean).join(' · ')
+      const haul = src === 'Mining' ? mining : src === 'Loot' ? mining.loot : null;
+      const foot = haul && (haul.volume > 0 || !haul.known)
+        ? [t(src === 'Loot' ? 'gather.toLoot' : 'gather.toMine', { volume: fmt(haul.volume) }), haul.known ? null : t('gather.someUnknown'),
+          haul.trips ? t('gather.trips', { cargo: fmt(haul.cargo), n: haul.trips }) : t('gather.selectShip')].filter(Boolean).join(' · ')
         : null;
       return h('div', { class: `gather-group src-${(src || 'none').toLowerCase()}` },
         h('h3', {}, sourceLabel(first)),
@@ -508,6 +510,7 @@ function planText(result, mining) {
     lines.push(`- ${fmt(o.qty)}× ${tName(item)} (${[sourceLabel(item), locationOf(item)].filter(Boolean).join(', ')})`);
   }
   if (mining.volume > 0) lines.push(`  ${t('gather.toMine', { volume: fmt(mining.volume) })}${mining.trips ? ` · ${t('kpi.trips', { n: mining.trips })}` : ''}`);
+  if (mining.loot.volume > 0) lines.push(`  ${t('gather.toLoot', { volume: fmt(mining.loot.volume) })}${mining.loot.trips ? ` · ${t('kpi.trips', { n: mining.loot.trips })}` : ''}`);
   if (result.steps.length) {
     lines.push('', `__${t('list.steps')}__`);
     let n = 0;

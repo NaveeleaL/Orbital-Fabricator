@@ -40,6 +40,7 @@ export default {
   'col.volume': 'Volumen',
   'source.none': 'Noch kein Rezept',
   'gather.toMine': 'Abzubauen: {volume} m³',
+  'gather.toLoot': 'Einzusammeln: {volume} m³',
   'gather.someUnknown': '(manche Volumen unbekannt)',
   'gather.selectShip': 'wähle dein Schiff, um die Anzahl der Flüge zu sehen',
   'gather.trips': 'Laderaum: {cargo} m³ → {n} Flüge',
