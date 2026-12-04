@@ -187,4 +187,4 @@ ins { color: var(--ok); text-decoration: none; }
 .image-preview.empty { display: grid; place-items: center; color: var(--muted); font-size: 1.4rem; }
 .image-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
 .image-actions small { flex-basis: 100%; }
-td.center { text-align: center; }
+td.col-pic { text-align: center; }

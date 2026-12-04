@@ -77,7 +77,7 @@ export function buildEntities() {
   const noteField = { f: 'note', label: t('ed.f.note'), type: 'textarea' };
   const nameCol = { label: t('ed.f.name'), get: (r) => r.name };
   const imageField = (folder) => ({ f: 'image_path', label: t('ed.f.image'), type: 'image', folder });
-  const imageCol = { label: t('ed.f.imageCol'), get: (r) => (r.image_path ? '✓' : ''), class: 'center' };
+  const imageCol = { label: t('ed.f.imageCol'), get: (r) => (r.image_path ? '✓' : ''), class: 'col-pic' };
   const labels = (plural, singular) => ({ label: t(`ed.${plural}`), singular: t(`ed.${singular}`) });
 
   const effectsChild = (fk, label, perLevel = false) => ({
