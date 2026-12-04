@@ -95,7 +95,7 @@ export default {
   'stock.fromStockHelp': 'Hast du schon - musst du nicht besorgen oder herstellen.',
   // Ziele
   'targets.title': 'Was willst du herstellen?',
-  'targets.placeholder': 'Item, z. B. Silicon',
+  'targets.placeholder': 'Item, z. B. Silizium',
   'targets.add': 'Hinzufügen',
   'targets.unknownItem': '„{name}“ ist kein bekanntes Item.',
   'targets.chooseItem': 'Wähle ein Item.',
