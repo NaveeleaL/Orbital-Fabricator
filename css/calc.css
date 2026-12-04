@@ -118,6 +118,25 @@ input.qty { width: 5.5rem; flex: none; }
 .empty-mark { font-size: 2.6rem; color: var(--accent); line-height: 1; }
 .intro-nologin { font-weight: 600; color: var(--accent); }
 
+/* stock */
+.panel h2 .count {
+  margin-left: .25rem;
+  padding: 0 .5rem;
+  font-size: .75rem;
+  font-weight: 600;
+  color: #1a1206;
+  background: var(--accent);
+  border-radius: 99px;
+}
+.check-row { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
+.check-row input { width: 16px; height: 16px; accent-color: var(--accent); }
+.stock-list { display: grid; gap: .35rem; max-height: 320px; overflow-y: auto; padding-right: 2px; }
+.stock-paste summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
+.stock-paste[open] { display: grid; gap: .5rem; }
+.stock-paste p { margin: 0; }
+.stock-clear { justify-self: start; }
+.src-stock { color: #5fd4d0; }
+
 .account-panel { border-style: dashed; }
 .account-panel[hidden] { display: none; }
 .account-panel .discord-login { justify-self: start; }

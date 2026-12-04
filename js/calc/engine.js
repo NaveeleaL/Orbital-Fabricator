@@ -7,9 +7,11 @@
 //  2. Order the items so that every item is handled after everything that
 //     consumes it, and (where possible) after the recipes that produce it as
 //     a by-product. Then the full demand of an item is known when it is handled.
-//  3. Walk that order: use left-overs first, otherwise run the item's recipe
-//     as often as needed (whole runs), add its inputs to the demand and its
-//     outputs (incl. by-products) to the left-over pool.
+//  3. Walk that order: use left-overs first, then what the player already has
+//     in stock, otherwise run the item's recipe as often as needed (whole
+//     runs), add its inputs to the demand and its outputs (incl. by-products)
+//     to the left-over pool. Stock is never used for the wanted items
+//     themselves - those are what the player wants to make.
 
 const EPS = 1e-9;
 
@@ -215,7 +217,8 @@ function toStops(steps) {
   return stops;
 }
 
-export function calculate(idx, { targets, routes = {}, effects = [], prefer = 'auto' }) {
+// stock: { [itemId]: amount } - what the player already has
+export function calculate(idx, { targets, routes = {}, effects = [], prefer = 'auto', stock = {} }) {
   const warnings = new Warnings();
 
   // 1. all items involved and their chosen recipe
@@ -266,8 +269,14 @@ export function calculate(idx, { targets, routes = {}, effects = [], prefer = 'a
 
   // 3. walk the order
   const demand = new Map();
-  for (const t of targets) add(demand, t.itemId, t.qty);
+  const wanted = new Map();
+  for (const t of targets) {
+    add(demand, t.itemId, t.qty);
+    add(wanted, t.itemId, t.qty);
+  }
   const pool = new Map();
+  const stockLeft = new Map(Object.entries(stock).map(([id, q]) => [Number(id), Number(q)]).filter(([, q]) => q > 0));
+  const fromStock = new Map();
   const obtain = new Map();
   const runs = new Map();
   const stepOrder = [];
@@ -283,6 +292,15 @@ export function calculate(idx, { targets, routes = {}, effects = [], prefer = 'a
     if (take > 0) {
       pool.set(x, have - take);
       need -= take;
+    }
+    if (need <= EPS) continue;
+
+    // stock covers what other steps need, not the wanted amount itself
+    const usable = Math.min(stockLeft.get(x) ?? 0, need - Math.min(need, wanted.get(x) ?? 0));
+    if (usable > EPS) {
+      stockLeft.set(x, stockLeft.get(x) - usable);
+      add(fromStock, x, usable);
+      need -= usable;
     }
     if (need <= EPS) continue;
 
@@ -341,6 +359,7 @@ export function calculate(idx, { targets, routes = {}, effects = [], prefer = 'a
   return {
     chosen,
     obtain: [...obtain].map(([itemId, qty]) => ({ itemId, qty })),
+    fromStock: [...fromStock].map(([itemId, qty]) => ({ itemId, qty })),
     steps,
     stops: toStops(steps),
     surplus,

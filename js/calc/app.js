@@ -9,7 +9,7 @@ import { buildIndex, activeEffects, applyStat, shipStat, calculate } from './eng
 const STORE_KEY = 'orbital-fabricator:calc:v1';
 const root = document.getElementById('calc');
 let idx;
-let state = { targets: [], routes: {}, shipId: null, modules: {}, skills: {}, prefer: 'auto', done: { plan: '', steps: [] } };
+let state = { targets: [], routes: {}, shipId: null, modules: {}, skills: {}, prefer: 'auto', stock: {}, useStock: true, done: { plan: '', steps: [] } };
 const els = {};
 
 // ---------------------------------------------------------------------------
@@ -84,6 +84,9 @@ function save() {
 function cleanState() {
   state.targets = state.targets.filter((x) => idx.items.has(x.itemId));
   if (state.shipId != null && !db.ships.some((s) => s.id === state.shipId)) state.shipId = null;
+  state.stock = Object.fromEntries(Object.entries(state.stock ?? {})
+    .map(([id, q]) => [Number(id), Number(q)])
+    .filter(([id, q]) => idx.items.has(id) && q > 0));
 }
 
 function restore() {
@@ -99,73 +102,103 @@ function restore() {
 
 // ---------------------------------------------------------------------------
 // account sync (only with the optional Discord login): ship, modules,
-// skills, preference and recipe choices are kept in the player's account
+// skills, preferences and recipe choices go to player_settings, the stock
+// to player_inventory (one row per item)
 // ---------------------------------------------------------------------------
-const SYNCED = ['shipId', 'modules', 'skills', 'prefer', 'routes'];
-const sync = { last: null, timer: null, status: '' };
+const SYNCED = ['shipId', 'modules', 'skills', 'prefer', 'routes', 'useStock'];
+const sync = { last: null, lastStock: null, timer: null, status: '' };
 const syncedPart = () => JSON.stringify(Object.fromEntries(SYNCED.map((k) => [k, state[k]])));
+const stockKey = (stock) => JSON.stringify(Object.entries(stock).sort(([a], [b]) => a - b));
 
 function setSyncStatus(status) {
   sync.status = status;
   setAccountStatus(status ? t(`account.sync.${status}`) : '', status === 'error');
 }
 
+const unsynced = () => syncedPart() !== sync.last || stockKey(state.stock) !== stockKey(sync.lastStock);
+
 function scheduleSync() {
-  if (!currentUser() || sync.last === null) return; // not logged in / not loaded yet
-  if (syncedPart() === sync.last) return;
+  if (!currentUser() || sync.last === null || sync.lastStock === null) return; // not logged in / not loaded yet
+  if (!unsynced()) return;
   clearTimeout(sync.timer);
   setSyncStatus('saving');
-  sync.timer = setTimeout(pushSettings, 1200);
+  sync.timer = setTimeout(pushAll, 1200);
 }
 
-async function pushSettings() {
+async function pushAll() {
   const user = currentUser();
   if (!user) return;
-  const data = syncedPart();
-  const { error } = await supabase.from('player_settings')
-    .upsert({ user_id: user.id, calc: JSON.parse(data), updated_at: new Date().toISOString() });
-  if (currentUser()?.id !== user.id) return;
-  if (error) {
-    setSyncStatus('error');
-    return;
+  const settings = syncedPart();
+  const stock = { ...state.stock };
+  const errors = [];
+  if (settings !== sync.last) {
+    const { error } = await supabase.from('player_settings')
+      .upsert({ user_id: user.id, calc: JSON.parse(settings), updated_at: new Date().toISOString() });
+    if (error) errors.push(error);
+    else sync.last = settings;
   }
-  sync.last = data;
-  setSyncStatus(syncedPart() === data ? 'saved' : 'saving');
-  if (syncedPart() !== data) scheduleSync();
+  const changed = Object.entries(stock).filter(([id, q]) => sync.lastStock[id] !== q)
+    .map(([id, q]) => ({ user_id: user.id, item_id: Number(id), qty: q, updated_at: new Date().toISOString() }));
+  const removed = Object.keys(sync.lastStock).filter((id) => !(id in stock)).map(Number);
+  if (changed.length) {
+    const { error } = await supabase.from('player_inventory').upsert(changed);
+    if (error) errors.push(error);
+  }
+  if (removed.length) {
+    const { error } = await supabase.from('player_inventory').delete().eq('user_id', user.id).in('item_id', removed);
+    if (error) errors.push(error);
+  }
+  if (currentUser()?.id !== user.id) return;
+  if (!errors.length) sync.lastStock = stock;
+  if (errors.length) setSyncStatus('error');
+  else if (unsynced()) scheduleSync();
+  else setSyncStatus('saved');
 }
 
-async function pullSettings(user) {
+async function pullAccount(user) {
   sync.last = null;
+  sync.lastStock = null;
   setSyncStatus('loading');
-  const { data, error } = await supabase.from('player_settings').select('calc').eq('user_id', user.id).maybeSingle();
+  const [settings, inventory] = await Promise.all([
+    supabase.from('player_settings').select('calc').eq('user_id', user.id).maybeSingle(),
+    supabase.from('player_inventory').select('item_id, qty').eq('user_id', user.id),
+  ]);
   if (currentUser()?.id !== user.id) return;
-  if (error) {
+  if (settings.error || inventory.error) {
     setSyncStatus('error');
     return;
   }
-  if (data?.calc && Object.keys(data.calc).length) {
-    // the account wins over this browser
-    for (const k of SYNCED) if (k in data.calc) state[k] = data.calc[k];
-    cleanState();
+  // the account wins over this browser; on the first login the account
+  // takes over what is set up in this browser
+  const calc = settings.data?.calc;
+  if (calc && Object.keys(calc).length) {
+    for (const k of SYNCED) if (k in calc) state[k] = calc[k];
     sync.last = syncedPart();
-    save();
-    renderAll();
-    setSyncStatus('saved');
   } else {
-    // first login: take over what is set up in this browser
     sync.last = '';
-    scheduleSync();
   }
+  const rows = inventory.data ?? [];
+  if (rows.length) {
+    state.stock = Object.fromEntries(rows.map((r) => [r.item_id, Number(r.qty)]));
+    sync.lastStock = { ...state.stock };
+  } else {
+    sync.lastStock = {};
+  }
+  cleanState();
+  localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  renderAll();
+  if (unsynced()) scheduleSync();
+  else setSyncStatus('saved');
 }
 
 function userChanged(user) {
   clearTimeout(sync.timer);
   sync.last = null;
+  sync.lastStock = null;
   setSyncStatus('');
   renderAccountPanel();
-  if (user) pullSettings(user);
+  if (user) pullAccount(user);
 }
-
 function update() {
   save();
   renderResults();
@@ -271,6 +304,167 @@ function renderTargetList() {
         update();
       },
     }, '✕'))));
+}
+
+// ---------------------------------------------------------------------------
+// stock: what the player already has. Used for ingredients, never for the
+// wanted items themselves.
+// ---------------------------------------------------------------------------
+// "1.200" / "1,200" / "1 200" are thousands, "2,5" is a decimal
+function parseAmount(text) {
+  const s = String(text).trim().replace(/\s/g, '');
+  if (/^\d{1,3}([.,]\d{3})+$/.test(s)) return Number(s.replace(/[.,]/g, ''));
+  return s ? Number(s.replace(',', '.')) : NaN;
+}
+
+function setStock(itemId, qty) {
+  if (qty > 0) state.stock[itemId] = qty;
+  else delete state.stock[itemId];
+}
+
+// one item per line: "120 Iron-Nickel Ore", "120x Iron", "Iron;120", "Iron: 120", "Iron<tab>120"
+function parseStockList(text) {
+  const found = [];
+  const unknown = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    let m = line.match(/^([\d.,\s]+?)\s*[x×]?\s+(.+)$/i);
+    let name;
+    let qty;
+    if (m && /\d/.test(m[1])) {
+      [, qty, name] = m;
+    } else if ((m = line.match(/^(.+?)\s*[;:\t=]\s*([\d.,\s]+)$/) ?? line.match(/^(.+?)\s+[x×]?\s*([\d.,]+)$/i))) {
+      [, name, qty] = m;
+    } else {
+      unknown.push(line);
+      continue;
+    }
+    const item = findItem(name);
+    const n = parseAmount(qty);
+    if (item && n >= 0) found.push([item.id, n]);
+    else unknown.push(line);
+  }
+  return { found, unknown };
+}
+
+function renderStock() {
+  const count = Object.keys(state.stock).length;
+  const input = h('input', { type: 'text', list: 'dl-items', placeholder: t('targets.placeholder'), class: 'ref' });
+  const qty = h('input', { type: 'text', inputmode: 'numeric', placeholder: t('stock.amount'), class: 'num qty' });
+  const msg = h('p', { class: 'error small' });
+  const addStock = (e) => {
+    e.preventDefault();
+    msg.textContent = '';
+    const item = findItem(input.value);
+    const n = parseAmount(qty.value);
+    if (!item) {
+      msg.textContent = input.value.trim() ? t('targets.unknownItem', { name: input.value.trim() }) : t('targets.chooseItem');
+      return;
+    }
+    if (!(n > 0)) {
+      msg.textContent = t('targets.badAmount');
+      return;
+    }
+    setStock(item.id, (state.stock[item.id] ?? 0) + n);
+    renderStock();
+    update();
+    els.stock.querySelector('input.ref')?.focus();
+  };
+
+  const filter = h('input', { type: 'search', placeholder: t('stock.filter'), class: 'stock-filter' });
+  const list = h('div', { class: 'stock-list' });
+  const drawList = () => {
+    const f = filter.value.trim().toLowerCase();
+    const rows = Object.entries(state.stock)
+      .map(([id, q]) => [idx.items.get(Number(id)), q])
+      .filter(([item]) => item && (!f || tName(item).toLowerCase().includes(f) || item.name.toLowerCase().includes(f)))
+      .sort(([a], [b]) => byName(a, b));
+    list.replaceChildren(...rows.map(([item, q]) => h('div', { class: 'target-row' },
+      icon(item, 's'),
+      h('span', { class: 'grow' }, tName(item)),
+      h('input', {
+        type: 'text',
+        inputmode: 'numeric',
+        class: 'num qty',
+        value: String(q),
+        title: t('stock.amount'),
+        onchange: (e) => {
+          const n = parseAmount(e.target.value);
+          if (n >= 0) setStock(item.id, n);
+          update();
+          renderStock();
+        },
+      }),
+      h('button', {
+        class: 'ghost small',
+        title: t('targets.remove'),
+        onclick: () => {
+          setStock(item.id, 0);
+          update();
+          renderStock();
+        },
+      }, '✕'))));
+  };
+  filter.addEventListener('input', drawList);
+  drawList();
+
+  const paste = h('textarea', { rows: 5, placeholder: t('stock.pastePlaceholder') });
+  const pasteMsg = h('p', { class: 'small muted result' });
+  const pasteBox = h('details', { class: 'stock-paste' },
+    h('summary', {}, t('stock.paste')),
+    h('p', { class: 'muted small' }, t('stock.pasteHelp')),
+    paste,
+    h('div', { class: 'add-row' },
+      h('button', {
+        type: 'button',
+        onclick: () => {
+          const { found, unknown } = parseStockList(paste.value);
+          for (const [id, n] of found) setStock(id, n);
+          update();
+          renderStock();
+          const box = els.stock.querySelector('.stock-paste');
+          box.open = true;
+          box.querySelector('textarea').value = unknown.join('\n');
+          box.querySelector('p.result').textContent = [
+            t('stock.pasteDone', { n: found.length }),
+            unknown.length ? t('stock.pasteUnknown', { n: unknown.length }) : null,
+          ].filter(Boolean).join(' ');
+        },
+      }, t('stock.pasteApply'))),
+    pasteMsg);
+
+  els.stock.replaceChildren(...[
+    h('h2', {}, t('stock.title'), count ? h('span', { class: 'count' }, String(count)) : null),
+    h('p', { class: 'muted small' }, t('stock.help')),
+    h('label', { class: 'check-row' },
+      h('input', {
+        type: 'checkbox',
+        checked: state.useStock,
+        onchange: (e) => {
+          state.useStock = e.target.checked;
+          update();
+        },
+      }),
+      t('stock.use')),
+    h('form', { class: 'add-row', onsubmit: addStock }, input, qty, h('button', { type: 'submit', class: 'primary' }, t('targets.add'))),
+    msg,
+    count > 8 ? filter : null,
+    count ? list : h('p', { class: 'muted small' }, t('stock.empty')),
+    pasteBox,
+    count
+      ? h('button', {
+        type: 'button',
+        class: 'ghost small danger stock-clear',
+        onclick: () => {
+          if (!confirm(t('stock.clearConfirm'))) return;
+          state.stock = {};
+          update();
+          renderStock();
+        },
+      }, t('stock.clear'))
+      : null,
+  ].filter(Boolean));
 }
 
 function moduleOptions(slotType) {
@@ -400,7 +594,7 @@ function renderResults() {
   }
 
   const effects = activeEffects(idx, loadout());
-  const result = calculate(idx, { targets: state.targets, routes: state.routes, effects, prefer: state.prefer });
+  const result = calculate(idx, { targets: state.targets, routes: state.routes, effects, prefer: state.prefer, stock: state.useStock ? state.stock : {} });
   const key = planKey(result);
   if (state.done.plan !== key) state.done = { plan: key, steps: [] };
   const mining = haulFacts(result, effects, 'Mining');
@@ -465,7 +659,7 @@ function renderGather(result, mining) {
 
   return h('section', { class: 'block' },
     h('h2', {}, t('gather.title')),
-    h('div', { class: 'gather' }, ...sorted.map(([src, rows]) => {
+    h('div', { class: 'gather' }, renderFromStock(result), ...sorted.map(([src, rows]) => {
       const first = idx.items.get(rows[0].itemId);
       const haul = src === 'Mining' ? mining : src === 'Loot' ? mining.loot : null;
       const foot = haul && (haul.volume > 0 || !haul.known)
@@ -484,6 +678,23 @@ function renderGather(result, mining) {
         })),
         foot ? h('p', { class: 'muted small' }, foot) : null);
     })));
+}
+
+// what the plan takes from the player's stock
+function renderFromStock(result) {
+  if (!result.fromStock.length) return null;
+  return h('div', { class: 'gather-group src-stock' },
+    h('h3', {}, t('stock.fromStock')),
+    h('ul', {}, ...[...result.fromStock].sort((a, b) => byName(idx.items.get(a.itemId), idx.items.get(b.itemId))).map((r) => {
+      const item = idx.items.get(r.itemId);
+      const have = state.stock[r.itemId] ?? 0;
+      return h('li', {},
+        icon(item, 'm'),
+        h('div', { class: 'grow' },
+          h('div', {}, h('b', {}, fmt(r.qty)), ' ', tName(item)),
+          h('div', { class: 'muted small' }, t('stock.ofHave', { have: fmt(have) }))));
+    })),
+    h('p', { class: 'muted small' }, t('stock.fromStockHelp')));
 }
 
 function shipModuleWarning(facility) {
@@ -582,6 +793,11 @@ function renderRoutes(result) {
 // plain text for chats (e.g. Discord)
 function planText(result, mining) {
   const lines = [`**${t('list.header')}**: ${state.targets.map((x) => `${fmt(x.qty)}× ${itemName(x.itemId)}`).join(', ')}`, ''];
+  if (result.fromStock.length) {
+    lines.push(`__${t('stock.fromStock')}__`);
+    for (const o of result.fromStock) lines.push(`- ${fmt(o.qty)}× ${itemName(o.itemId)}`);
+    lines.push('');
+  }
   lines.push(`__${t('list.gather')}__`);
   for (const o of result.obtain) {
     const item = idx.items.get(o.itemId);
@@ -633,6 +849,7 @@ function renderAll() {
   renderAccountPanel();
   renderDatalist();
   renderTargets();
+  renderStock();
   renderShip();
   renderPrefer();
   renderResults();
@@ -656,7 +873,8 @@ async function start() {
   els.prefer = h('section', { class: 'panel' });
   els.results = h('div', { class: 'results' });
   els.account = h('section', { class: 'panel account-panel' });
-  root.replaceChildren(els.datalist, h('aside', { class: 'side' }, els.targets, els.prefer, els.ship, els.account), els.results);
+  els.stock = h('section', { class: 'panel stock-panel' });
+  root.replaceChildren(els.datalist, h('aside', { class: 'side' }, els.targets, els.stock, els.prefer, els.ship, els.account), els.results);
   renderAll();
   onLangChange(() => {
     renderAll();
