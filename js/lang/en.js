@@ -215,6 +215,8 @@ export default {
   'ed.img.hint': 'PNG, JPG or WebP, max. 1 MB. Square icons look best (e.g. 128 × 128 px). Saved with the entry.',
   'ed.img.badType': 'Only PNG, JPG or WebP pictures.',
   'ed.img.tooBig': 'The picture is larger than 1 MB.',
+  'ed.img.fromItem': 'Shows the picture of the item with the same name. Only upload one if a different picture should appear here.',
+  'ed.img.fromItemCol': 'Item',
   // fields and columns
   'ed.f.name': 'Name',
   'ed.f.nameDe': 'German name',

@@ -212,6 +212,8 @@ export default {
   'ed.img.hint': 'PNG, JPG oder WebP, max. 1 MB. Quadratische Icons sehen am besten aus (z. B. 128 × 128 px). Wird mit dem Eintrag gespeichert.',
   'ed.img.badType': 'Nur PNG-, JPG- oder WebP-Bilder.',
   'ed.img.tooBig': 'Das Bild ist größer als 1 MB.',
+  'ed.img.fromItem': 'Zeigt das Bild des gleichnamigen Items. Nur hochladen, wenn hier ein anderes Bild erscheinen soll.',
+  'ed.img.fromItemCol': 'Item',
   // Felder und Spalten
   'ed.f.name': 'Name',
   'ed.f.nameDe': 'Deutscher Name',

@@ -7,7 +7,7 @@
 // The texts depend on the interface language, so the descriptions are
 // rebuilt by buildEntities() whenever the language changes. Game data in the
 // editor always uses the canonical English names.
-import { db, nameOf, byId } from '../data.js';
+import { db, nameOf, byId, itemPicture } from '../data.js';
 import { t } from '../i18n.js';
 
 const names = (table) => () => db[table].map((r) => r.name);
@@ -77,7 +77,7 @@ export function buildEntities() {
   const noteField = { f: 'note', label: t('ed.f.note'), type: 'textarea' };
   const nameCol = { label: t('ed.f.name'), get: (r) => r.name };
   const imageField = (folder) => ({ f: 'image_path', label: t('ed.f.image'), type: 'image', folder });
-  const imageCol = { label: t('ed.f.imageCol'), get: (r) => (r.image_path ? '✓' : ''), class: 'col-pic' };
+  const imageCol = { label: t('ed.f.imageCol'), get: (r) => (r.image_path ? '✓' : itemPicture(r.name) ? t('ed.img.fromItemCol') : ''), class: 'col-pic' };
   const labels = (plural, singular) => ({ label: t(`ed.${plural}`), singular: t(`ed.${singular}`) });
 
   const effectsChild = (fk, label, perLevel = false) => ({

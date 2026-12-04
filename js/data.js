@@ -51,6 +51,7 @@ export async function load(tables = Object.keys(TABLE_ORDER)) {
     db[t] = results[i];
     delete indexes[t];
   });
+  if (tables.includes('items')) delete indexes['items:name'];
 }
 
 export function byId(table, id) {
@@ -66,6 +67,17 @@ export function nameOf(table, id) {
   const r = byId(table, id);
   return r ? r[labelCol(table)] : `#${id}`;
 }
+
+// Picture of a module / ship / facility: its own one, otherwise the picture
+// of the item with the same name (modules are crafted as items, so each
+// picture only has to be uploaded once).
+export function itemPicture(name) {
+  if (!name) return null;
+  indexes['items:name'] ??= new Map(db.items.filter((r) => r.image_path).map((r) => [r.name.trim().toLowerCase(), r.image_path]));
+  return indexes['items:name'].get(String(name).trim().toLowerCase()) ?? null;
+}
+
+export const picturePath = (row) => row?.image_path || itemPicture(row?.name);
 
 export function findByName(table, text) {
   const t = String(text).trim().toLowerCase();

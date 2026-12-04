@@ -1,6 +1,6 @@
 import { supabase } from '../supabase.js';
 import { h, toast } from '../dom.js';
-import { db, load, nameOf, imageUrl, IMAGE_BUCKET } from '../data.js';
+import { db, load, nameOf, imageUrl, itemPicture, IMAGE_BUCKET } from '../data.js';
 import { ENTITIES, NAV, TABLE_LABELS, buildEntities } from './entities.js';
 import { t, locale, onLangChange, languageSelect, translatePage } from '../i18n.js';
 import {
@@ -362,6 +362,7 @@ function imageInput(fd, obj) {
   const wrap = h('div', { class: 'image-field' });
   const draw = (message = '', busy = false) => {
     const path = obj[fd.f];
+    const inherited = !path && fd.folder !== 'items' ? itemPicture(obj.name) : null;
     const file = h('input', {
       type: 'file',
       accept: Object.keys(IMAGE_TYPES).join(','),
@@ -381,11 +382,11 @@ function imageInput(fd, obj) {
       },
     });
     wrap.replaceChildren(
-      path ? h('img', { class: 'image-preview', src: imageUrl(path), alt: '' }) : h('div', { class: 'image-preview empty' }, '?'),
+      path || inherited ? h('img', { class: `image-preview${inherited ? ' inherited' : ''}`, src: imageUrl(path || inherited), alt: '' }) : h('div', { class: 'image-preview empty' }, '?'),
       h('div', { class: 'image-actions' },
         h('button', { type: 'button', class: 'small', disabled: busy, onclick: () => file.click() }, busy ? t('ed.img.uploading') : path ? t('ed.img.replace') : t('ed.img.upload')),
         path ? h('button', { type: 'button', class: 'small ghost', disabled: busy, onclick: () => { obj[fd.f] = ''; state.dirty = true; draw(); } }, t('ed.img.remove')) : null,
-        h('small', { class: message ? 'error' : 'muted' }, message || t('ed.img.hint'))),
+        h('small', { class: message ? 'error' : 'muted' }, message || (inherited ? t('ed.img.fromItem') : t('ed.img.hint')))),
       file);
   };
   draw();

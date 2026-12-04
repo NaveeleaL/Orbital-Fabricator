@@ -1,5 +1,5 @@
 import { h, toast } from '../dom.js';
-import { db, load, imageUrl } from '../data.js';
+import { db, load, imageUrl, picturePath } from '../data.js';
 import { t, tName, locale, onLangChange, languageSelect, translatePage } from '../i18n.js';
 import { buildIndex, activeEffects, applyStat, shipStat, calculate } from './engine.js';
 
@@ -51,7 +51,8 @@ function hue(text) {
 function icon(row, size = 'm') {
   if (!row) return h('span', { class: `icon icon-${size} icon-empty` }, '?');
   const name = tName(row);
-  if (row.image_path) return h('img', { class: `icon icon-${size}`, src: imageUrl(row.image_path), alt: '', title: name, loading: 'lazy' });
+  const path = picturePath(row);
+  if (path) return h('img', { class: `icon icon-${size}`, src: imageUrl(path), alt: '', title: name, loading: 'lazy' });
   const initials = name.split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   return h('span', { class: `icon icon-${size} icon-text`, style: `--h:${hue(row.category ?? row.type ?? row.slot_type ?? '')}`, title: name }, initials);
 }
