@@ -40,7 +40,7 @@ function fmtTime(seconds) {
   return [d && `${d} d`, hrs && `${hrs} h`, min && `${min} min`, !d && !hrs && sec && `${sec} s`].filter(Boolean).join(' ') || '0 s';
 }
 
-// Picture of an item / module / ship / facility. Without a picture: a tile
+// Picture of an item / module / ship. Without a picture: a tile
 // with the initials, tinted by category so similar things look alike.
 function hue(text) {
   let x = 0;
@@ -430,7 +430,6 @@ function renderRun(result) {
     h('ol', { class: 'run' }, ...result.stops.map((stop, si) => h('li', { class: `stop${stop.facility?.place === 'Ship' ? ' stop-ship' : ''}` },
       h('div', { class: 'stop-head' },
         h('span', { class: 'stop-no' }, String(si + 1)),
-        icon(stop.facility, 's'),
         h('div', { class: 'grow' },
           h('div', { class: 'stop-name' }, stop.facility ? tName(stop.facility) : '?'),
           h('div', { class: 'muted small' }, stopPlace(stop.facility)))),

@@ -229,7 +229,6 @@ export function buildEntities() {
       fields: [
         nameField,
         nameDe,
-        imageField('facilities'),
         { f: 'type', label: t('ed.f.type'), type: 'select', required: true, options: names('facility_types') },
         { f: 'place', label: t('ed.f.place'), type: 'select', required: true, options: names('facility_places') },
         { f: 'locations', label: t('ed.f.locations'), type: 'text', hint: t('ed.f.locationsHint') },
