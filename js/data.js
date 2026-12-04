@@ -26,6 +26,7 @@ export const TABLE_ORDER = {
   ship_stats: ['ship_id', 'stat_key'],
   ship_slots: ['ship_id', 'slot_type'],
   modules: ['id'],
+  module_stats: ['module_id', 'stat_key'],
   skills: ['id'],
   effects: ['id'],
   storage_locations: ['sort', 'name'],

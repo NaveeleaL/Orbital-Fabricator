@@ -55,9 +55,11 @@ export function activeEffects(idx, loadout) {
   if (loadout.shipId != null) {
     for (const e of effects) if (e.ship_id === loadout.shipId) out.push({ e, times: 1 });
   }
+  // only what works as long as the module is fitted; "while switched on"
+  // and "on the target" effects are not used yet
   for (const moduleId of Object.values(loadout.modules ?? {}).flat()) {
     if (moduleId == null) continue;
-    for (const e of effects) if (e.module_id === moduleId) out.push({ e, times: 1 });
+    for (const e of effects) if (e.module_id === moduleId && (e.condition ?? 'always') === 'always') out.push({ e, times: 1 });
   }
   for (const [skillId, level] of Object.entries(loadout.skills ?? {})) {
     if (!(level > 0)) continue;

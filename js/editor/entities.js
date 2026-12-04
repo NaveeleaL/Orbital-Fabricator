@@ -41,8 +41,11 @@ function targetLabel(e) {
 export function effectText(e) {
   const val = e.operation === 'percent' ? `${signed(e.value)} %` : signed(e.value);
   const target = targetLabel(e);
-  return `${statLabel(e.stat_key)} ${val}${e.per_level ? ` ${t('ed.effect.perLevel')}` : ''}${target ? ` (${target})` : ''}`;
+  const cond = e.condition && e.condition !== 'always' ? ` ${t(`ed.cond.${e.condition}Text`)}` : '';
+  return `${statLabel(e.stat_key)} ${val}${e.per_level ? ` ${t('ed.effect.perLevel')}` : ''}${cond}${target ? ` (${target})` : ''}`;
 }
+
+const SIZES = () => ['S', 'M', 'L'].map((s) => ({ value: s, label: s }));
 
 const effectsSummary = (fk, id) => db.effects.filter((e) => e[fk] === id).map(effectText).join(', ');
 
@@ -80,12 +83,12 @@ export function buildEntities() {
   const imageCol = { label: t('ed.f.imageCol'), get: (r) => (r.image_path ? '✓' : itemPicture(r.name) ? t('ed.img.fromItemCol') : ''), class: 'col-pic' };
   const labels = (plural, singular) => ({ label: t(`ed.${plural}`), singular: t(`ed.${singular}`) });
 
-  const effectsChild = (fk, label, perLevel = false) => ({
+  const effectsChild = (fk, label, { perLevel = false, condition = false } = {}) => ({
     table: 'effects',
     fk,
     key: ['id'],
     label,
-    help: t('ed.effects.help'),
+    help: condition ? `${t('ed.effects.help')} ${t('ed.effects.condHelp')}` : t('ed.effects.help'),
     fields: [
       { f: 'stat_key', label: t('ed.f.stat'), type: 'select', required: true, options: statOptions },
       {
@@ -94,6 +97,12 @@ export function buildEntities() {
       },
       { f: 'value', label: t('ed.f.value'), type: 'number', required: true },
       ...(perLevel ? [{ f: 'per_level', label: t('ed.f.perLevel'), type: 'checkbox', default: true }] : []),
+      ...(condition
+        ? [{
+          f: 'condition', label: t('ed.f.condition'), type: 'select', required: true, default: 'always',
+          options: () => ['always', 'active', 'target'].map((c) => ({ value: c, label: t(`ed.cond.${c}`) })),
+        }]
+        : []),
       { f: 'target', label: t('ed.f.appliesTo'), type: 'target' },
       { f: 'note', label: t('ed.f.note'), type: 'text' },
     ],
@@ -258,6 +267,7 @@ export function buildEntities() {
         nameDe,
         imageField('ships'),
         { f: 'ship_class', label: t('ed.f.class'), type: 'text' },
+        { f: 'base_price', label: t('ed.f.basePrice'), type: 'number', min: 0 },
         noteField,
       ],
       children: [
@@ -279,6 +289,7 @@ export function buildEntities() {
           fields: [
             { f: 'slot_type', label: t('ed.f.slotType'), type: 'select', required: true, options: names('slot_types') },
             { f: 'count', label: t('ed.f.count'), type: 'number', required: true, int: true, min: 0 },
+            { f: 'size', label: t('ed.f.size'), type: 'select', options: SIZES },
           ],
           add: [{ label: t('ed.ship.addSlot') }],
         },
@@ -295,23 +306,54 @@ export function buildEntities() {
       columns: [
         nameCol,
         imageCol,
-        { label: t('ed.f.slot'), get: (r) => r.slot_type ?? '' },
+        { label: t('ed.f.slot'), get: (r) => [r.slot_type, r.size].filter(Boolean).join(' · ') },
         { label: t('ed.f.cpu'), get: (r) => r.cpu ?? '', class: 'num' },
         { label: t('ed.f.powerGrid'), get: (r) => r.power_grid ?? '', class: 'num' },
-        { label: t('ed.f.effects'), get: (r) => effectsSummary('module_id', r.id), class: 'wrap' },
+        { label: t('ed.f.powerKw'), get: (r) => (r.power_kw != null ? `${r.power_kw}${r.power_mode === 'constant' ? ` (${t('ed.power.constantShort')})` : ''}` : ''), class: 'num' },
+        {
+          label: t('ed.f.effects'), class: 'wrap',
+          get: (r) => [
+            ...db.module_stats.filter((s) => s.module_id === r.id).map((s) => `${statLabel(s.stat_key)} ${s.value}`),
+            effectsSummary('module_id', r.id),
+          ].filter(Boolean).join(', '),
+        },
       ],
       fields: [
         nameField,
         nameDe,
         imageField('modules'),
         { f: 'slot_type', label: t('ed.f.slotType'), type: 'select', options: names('slot_types') },
+        { f: 'size', label: t('ed.f.size'), type: 'select', options: SIZES, hint: t('ed.f.sizeHint') },
         { f: 'cpu', label: t('ed.f.cpu'), type: 'number', min: 0, hint: t('ed.f.cpuHint') },
         { f: 'power_grid', label: t('ed.f.powerGrid'), type: 'number', min: 0, hint: t('ed.f.powerGridHint') },
+        { f: 'power_kw', label: t('ed.f.powerKw'), type: 'number', min: 0, hint: t('ed.f.powerKwHint') },
+        {
+          f: 'power_mode', label: t('ed.f.powerMode'), type: 'select',
+          options: () => [{ value: 'active', label: t('ed.power.active') }, { value: 'constant', label: t('ed.power.constant') }],
+        },
+        {
+          f: 'damage_type', label: t('ed.f.damageType'), type: 'select',
+          options: () => ['Ion', 'Ballistic', 'Antimatter'].map((d) => ({ value: d, label: t(`ed.dmg.${d}`) })),
+        },
+        { f: 'base_price', label: t('ed.f.basePrice'), type: 'number', min: 0 },
         { f: 'volume', label: t('ed.f.moduleVolume'), type: 'number', min: 0 },
         { f: 'mass_kg', label: t('ed.f.mass'), type: 'number', min: 0 },
         noteField,
       ],
-      children: [effectsChild('module_id', t('ed.f.effects'))],
+      children: [
+        {
+          table: 'module_stats', fk: 'module_id', key: ['module_id', 'stat_key'],
+          label: t('ed.module.stats'),
+          help: t('ed.module.statsHelp'),
+          unique: ['stat_key'], uniqueMsg: t('ed.ship.statsUnique'),
+          fields: [
+            { f: 'stat_key', label: t('ed.f.stat'), type: 'select', required: true, options: statOptions },
+            { f: 'value', label: t('ed.f.value'), type: 'number', required: true },
+          ],
+          add: [{ label: t('ed.ship.addStat') }],
+        },
+        effectsChild('module_id', t('ed.module.effects'), { condition: true }),
+      ],
       deleteWarning: () => t('ed.effects.deleteWarn'),
     },
 
@@ -331,7 +373,7 @@ export function buildEntities() {
         { f: 'max_level', label: t('ed.f.maxLevel'), type: 'number', int: true, min: 1 },
         noteField,
       ],
-      children: [effectsChild('skill_id', t('ed.f.effects'), true)],
+      children: [effectsChild('skill_id', t('ed.f.effects'), { perLevel: true })],
       deleteWarning: () => t('ed.effects.deleteWarn'),
     },
 
@@ -397,6 +439,7 @@ export function buildEntities() {
     recipe_lines: t('ed.recipe_line'),
     ship_stats: t('ed.ship_stat'),
     ship_slots: t('ed.ship_slot'),
+    module_stats: t('ed.module_stat'),
     effects: t('ed.effect'),
   };
 }

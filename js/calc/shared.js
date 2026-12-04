@@ -113,19 +113,22 @@ export function shipSlots(shipId) {
     .sort((a, b) => slotSort(a.slot_type) - slotSort(b.slot_type));
 }
 
-export const moduleOptions = (slotType) => db.modules.filter((m) => m.slot_type === slotType).sort(byName);
+// modules that fit a slot: same slot type and, if both have one, same size
+export const moduleOptions = (slotType, size = null) => db.modules
+  .filter((m) => m.slot_type === slotType && (!size || !m.size || m.size === size))
+  .sort(byName);
 
 // module selects for every slot of a ship type; fitted = { [slotType]: [moduleId|null, ...] }
 export function slotSelects(shipId, fitted, onChange) {
   return shipSlots(shipId).map((slot) => {
     const list = (fitted[slot.slot_type] ??= []);
     list.length = slot.count;
-    const options = moduleOptions(slot.slot_type);
+    const options = moduleOptions(slot.slot_type, slot.size);
     for (let i = 0; i < list.length; i++) {
       if (list[i] === undefined || (list[i] != null && !options.some((m) => m.id === list[i]))) list[i] = null;
     }
     return h('div', { class: 'slot-group' },
-      h('h3', {}, t('ship.slots', { slot: lookupName('slot_types', slot.slot_type), n: slot.count })),
+      h('h3', {}, t('ship.slots', { slot: lookupName('slot_types', slot.slot_type), n: slot.count }), slot.size ? ` · ${slot.size}` : ''),
       ...Array.from({ length: slot.count }, (_, i) => h('select', {
         value: list[i] != null ? String(list[i]) : '',
         onchange: (e) => {

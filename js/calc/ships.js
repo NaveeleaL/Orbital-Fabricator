@@ -65,15 +65,36 @@ export function renderShipsTab(el) {
   );
 }
 
+// the ship's values with the fitted modules: its own base values plus
+// everything the modules add (e.g. speed from the drive, shield from a
+// deflector module). Only effects that always apply count.
 function shipStats(ship) {
   const effects = activeEffects(ctx.idx, { shipId: ship.shipId, modules: ship.modules, skills: state.skills });
-  return db.ship_stats
-    .filter((s) => s.ship_id === ship.shipId && s.value != null)
-    .map((s) => {
-      const stat = db.stats.find((x) => x.key === s.stat_key);
-      return { stat, base: s.value, value: applyStat(effects, s.stat_key, s.value) };
+  const base = new Map(db.ship_stats.filter((s) => s.ship_id === ship.shipId && s.value != null).map((s) => [s.stat_key, Number(s.value)]));
+  const keys = new Set(base.keys());
+  // effects aimed at certain items (e.g. mining yield on ore) are not ship values
+  for (const { e } of effects) {
+    if (e.operation === 'add' && !e.target_category && !e.target_item_id && !e.target_facility_id && !e.target_facility_type) keys.add(e.stat_key);
+  }
+  return [...keys]
+    .map((key) => {
+      const stat = db.stats.find((x) => x.key === key);
+      const b = base.get(key) ?? 0;
+      return { stat, base: b, value: applyStat(effects, key, b) };
     })
     .sort((a, b) => (a.stat?.sort ?? 99) - (b.stat?.sort ?? 99));
+}
+
+// CPU and power grid the fitted modules use, against what the ship has
+function fittingUse(ship) {
+  const fitted = Object.values(ship.modules ?? {}).flat().filter((id) => id != null)
+    .map((id) => db.modules.find((m) => m.id === id)).filter(Boolean);
+  const own = (key) => db.ship_stats.find((s) => s.ship_id === ship.shipId && s.stat_key === key)?.value;
+  const sum = (f) => fitted.reduce((a, m) => a + (Number(m[f]) || 0), 0);
+  return [
+    { label: t('ships.cpuUse'), used: sum('cpu'), max: own('cpu') },
+    { label: t('ships.gridUse'), used: sum('power_grid'), max: own('power_grid') },
+  ].filter((x) => x.max != null);
 }
 
 function shipCard(ship) {
@@ -174,8 +195,12 @@ function fillShip(card, ship) {
 function statList(ship) {
   const stats = shipStats(ship);
   if (!stats.length) return null;
-  return h('div', { class: 'ship-stats' }, ...stats.map(({ stat, base, value }) => h('div', { class: 'ship-stat' },
+  const use = fittingUse(ship);
+  return h('div', { class: 'ship-stats' }, ...use.map(({ label, used, max }) => h('div', { class: `ship-stat${used > max ? ' over' : ''}` },
+    h('span', { class: 'muted small' }, label),
+    h('b', {}, `${fmt(used)} / ${fmt(max)}`))),
+  ...stats.map(({ stat, base, value }) => h('div', { class: 'ship-stat' },
     h('span', { class: 'muted small' }, stat ? tName(stat) : '?'),
     h('b', {}, `${fmt(value)}${stat?.unit ? ` ${stat.unit}` : ''}`),
-    Math.abs(value - base) > 1e-9 ? h('span', { class: 'small up' }, `${value > base ? '+' : ''}${fmt(value - base)}`) : null)));
+    base !== 0 && Math.abs(value - base) > 1e-9 ? h('span', { class: `small ${value > base ? 'up' : 'down'}` }, `${value > base ? '+' : ''}${fmt(value - base)}`) : null)));
 }
