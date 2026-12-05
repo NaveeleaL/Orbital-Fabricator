@@ -7,11 +7,12 @@
 //  2. Order the items so that every item is handled after everything that
 //     consumes it, and (where possible) after the recipes that produce it as
 //     a by-product. Then the full demand of an item is known when it is handled.
-//  3. Walk that order: use left-overs first, then what the player already has
-//     in stock, otherwise run the item's recipe as often as needed (whole
-//     runs), add its inputs to the demand and its outputs (incl. by-products)
-//     to the left-over pool. Stock is never used for the wanted items
-//     themselves - those are what the player wants to make.
+//  3. Walk that order: use what the player already has in stock first, then
+//     left-overs (by-products of earlier steps), otherwise run the item's
+//     recipe as often as needed (whole runs), add its inputs to the demand
+//     and its outputs (incl. by-products) to the left-over pool. Stock is
+//     never used for the wanted items themselves - those are what the player
+//     wants to make.
 
 const EPS = 1e-9;
 
@@ -321,20 +322,23 @@ export function calculate(idx, { targets, routes = {}, effects = [], prefer = 'a
     done.add(x);
     let need = demand.get(x) ?? 0;
     if (need <= EPS) continue;
-    const have = pool.get(x) ?? 0;
-    const take = Math.min(have, need);
-    if (take > 0) {
-      pool.set(x, have - take);
-      need -= take;
-    }
-    if (need <= EPS) continue;
 
-    // stock covers what other steps need, not the wanted amount itself
+    // stock first: what the player has is used even when another step makes
+    // the item as a by-product (that by-product is then left over). Stock
+    // covers what other steps need, not the wanted amount itself.
     const usable = Math.min(stockLeft.get(x) ?? 0, need - Math.min(need, wanted.get(x) ?? 0));
     if (usable > EPS) {
       stockLeft.set(x, stockLeft.get(x) - usable);
       add(fromStock, x, usable);
       need -= usable;
+    }
+    if (need <= EPS) continue;
+
+    const have = pool.get(x) ?? 0;
+    const take = Math.min(have, need);
+    if (take > 0) {
+      pool.set(x, have - take);
+      need -= take;
     }
     if (need <= EPS) continue;
 
