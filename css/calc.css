@@ -568,6 +568,8 @@ input.qty { width: 5.5rem; flex: none; }
 .src-buy { color: #6cb6ff; }
 .src-salvage { color: #6fd39a; }
 .src-loot { color: #c79bff; }
+.src-material { color: #e8d27c; }
+.gather-group .chips { color: var(--text); }
 .src-none { color: var(--error); }
 
 /* production run: stops with their steps */

@@ -251,6 +251,10 @@ export default {
   'gather.selectShip': 'select your ship to see the number of trips',
   'gather.trips': 'Cargo hold: {cargo} m³ → {n} trips',
   'gather.trips_one': 'Cargo hold: {cargo} m³ → {n} trip',
+  'materials.title': 'Materials needed',
+  'materials.from': 'from {raw}',
+  'materials.left': 'Not needed - you can process it further right away:',
+  'materials.leftShort': 'Not needed',
 
   // 2. craft
   'craft.title': 'Production run',

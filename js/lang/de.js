@@ -249,6 +249,10 @@ export default {
   'gather.selectShip': 'wähle dein Schiff, um die Anzahl der Flüge zu sehen',
   'gather.trips': 'Laderaum: {cargo} m³ → {n} Flüge',
   'gather.trips_one': 'Laderaum: {cargo} m³ → {n} Flug',
+  'materials.title': 'Benötigte Materialien',
+  'materials.from': 'aus {raw}',
+  'materials.left': 'Nicht gebraucht - kannst du gleich weiterverarbeiten:',
+  'materials.leftShort': 'Nicht gebraucht',
 
   // 2. Herstellen
   'craft.title': 'Ablauf',

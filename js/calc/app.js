@@ -440,6 +440,7 @@ function sourceLabel(item) {
 }
 
 const SOURCE_ORDER = ['Mining', 'Salvage', 'Loot', 'Buy'];
+const GATHERED_SOURCES = ['Mining', 'Salvage', 'Loot'];
 
 function renderGather(result, mining) {
   const groups = new Map();
@@ -450,10 +451,7 @@ function renderGather(result, mining) {
   }
   const rank = (s) => (SOURCE_ORDER.includes(s) ? SOURCE_ORDER.indexOf(s) : s ? 50 : 99);
   const sorted = [...groups].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b));
-
-  return h('section', { class: 'block' },
-    h('h2', {}, t('gather.title')),
-    h('div', { class: 'gather' }, renderFromStock(result), ...sorted.map(([src, rows]) => {
+  const cards = sorted.map(([src, rows]) => {
       const first = idx.items.get(rows[0].itemId);
       const haul = src === 'Mining' ? mining : src === 'Loot' ? mining.loot : null;
       const foot = haul && (haul.volume > 0 || !haul.known)
@@ -471,7 +469,42 @@ function renderGather(result, mining) {
               h('div', { class: 'muted small' }, [locationOf(item), item.volume != null ? `${fmt(item.volume * r.qty)} m³` : null].filter(Boolean).join(' · '))));
         })),
         foot ? h('p', { class: 'muted small' }, foot) : null);
-    })));
+  });
+  // the materials come right after what is mined, salvaged and looted
+  cards.splice(sorted.filter(([src]) => GATHERED_SOURCES.includes(src)).length, 0, renderMaterials(result));
+
+  return h('section', { class: 'block' },
+    h('h2', {}, t('gather.title')),
+    h('div', { class: 'gather' }, renderFromStock(result), ...cards));
+}
+
+// what the gathered raw items turn into (e.g. ore in the smelter): what the
+// plan needs of it, and what is left over to process further right away
+function renderMaterials(result) {
+  const needed = result.materials.filter((m) => m.need > 0).sort((a, b) => byName(idx.items.get(a.itemId), idx.items.get(b.itemId)));
+  const left = result.materials.filter((m) => m.left > 0).sort((a, b) => byName(idx.items.get(a.itemId), idx.items.get(b.itemId)));
+  if (!needed.length && !left.length) return null;
+  return h('div', { class: 'gather-group src-material' },
+    h('h3', {}, t('materials.title')),
+    needed.length
+      ? h('ul', {}, ...needed.map((m) => {
+        const item = idx.items.get(m.itemId);
+        return h('li', {},
+          icon(item, 'm'),
+          h('div', { class: 'grow' },
+            h('div', {}, h('b', {}, fmt(m.need)), ' ', tName(item)),
+            h('div', { class: 'muted small' }, materialOrigin(m))));
+      }))
+      : null,
+    left.length
+      ? [h('p', { class: 'small' }, t('materials.left')), h('div', { class: 'chips' }, ...left.map((m) => chip(m.itemId, m.left)))]
+      : null);
+}
+
+// "from Silicate Rock · Onboard Smelter I"
+function materialOrigin(m) {
+  const places = [...new Set(m.steps.map((s) => (s.facility ? tName(s.facility) : null)).filter(Boolean))];
+  return [t('materials.from', { raw: m.rawIds.map(itemName).join(', ') }), ...places].join(' · ');
 }
 
 // what the plan takes from the player's stock
@@ -602,6 +635,13 @@ function planText(result, mining) {
   }
   if (mining.volume > 0) lines.push(`  ${t('gather.toMine', { volume: fmt(mining.volume) })}${mining.trips ? ` · ${t('kpi.trips', { n: mining.trips })}` : ''}`);
   if (mining.loot.volume > 0) lines.push(`  ${t('gather.toLoot', { volume: fmt(mining.loot.volume) })}${mining.loot.trips ? ` · ${t('kpi.trips', { n: mining.loot.trips })}` : ''}`);
+  const needed = result.materials.filter((m) => m.need > 0);
+  const left = result.materials.filter((m) => m.left > 0);
+  if (needed.length || left.length) {
+    lines.push('', `__${t('materials.title')}__`);
+    for (const m of needed) lines.push(`- ${fmt(m.need)}× ${itemName(m.itemId)} (${materialOrigin(m)})`);
+    if (left.length) lines.push(`  ${t('materials.leftShort')}: ${left.map((m) => `${fmt(m.left)} ${itemName(m.itemId)}`).join(', ')}`);
+  }
   if (result.steps.length) {
     lines.push('', `__${t('list.steps')}__`);
     let n = 0;

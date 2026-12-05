@@ -219,6 +219,38 @@ function toStops(steps) {
   return stops;
 }
 
+// Materials: what comes out of the first processing of gathered raw items
+// (steps whose inputs are all mined, salvaged or looted, e.g. ore in the
+// smelter), how much of it the plan needs and what is left over. What is not
+// needed can be processed further right away.
+const GATHERED = new Set(['Mining', 'Salvage', 'Loot']);
+
+function materialsFrom(idx, steps, demand, fromStock, obtain) {
+  const made = new Map();
+  const from = new Map();
+  for (const s of steps) {
+    if (!s.ins.length || !s.ins.every((l) => GATHERED.has(idx.items.get(l.itemId)?.source))) continue;
+    for (const o of s.outs) {
+      add(made, o.itemId, o.qty);
+      if (!from.has(o.itemId)) from.set(o.itemId, []);
+      from.get(o.itemId).push(s);
+    }
+  }
+  return [...made].map(([itemId, qty]) => {
+    // the plan's use of the item, apart from what comes from stock or is obtained otherwise
+    const used = (demand.get(itemId) ?? 0) - (fromStock.get(itemId) ?? 0) - (obtain.get(itemId) ?? 0);
+    const need = Math.min(qty, Math.max(0, used));
+    return {
+      itemId,
+      made: qty,
+      need: need > 1e-6 ? need : 0,
+      left: qty - need > 1e-6 ? qty - need : 0,
+      steps: from.get(itemId),
+      rawIds: [...new Set(from.get(itemId).flatMap((s) => s.ins.map((l) => l.itemId)))],
+    };
+  });
+}
+
 // stock: { [itemId]: amount } - what the player already has
 export function calculate(idx, { targets, routes = {}, effects = [], prefer = 'auto', stock = {} }) {
   const warnings = new Warnings();
@@ -362,6 +394,7 @@ export function calculate(idx, { targets, routes = {}, effects = [], prefer = 'a
     chosen,
     obtain: [...obtain].map(([itemId, qty]) => ({ itemId, qty })),
     fromStock: [...fromStock].map(([itemId, qty]) => ({ itemId, qty })),
+    materials: materialsFrom(idx, steps, demand, fromStock, obtain),
     steps,
     stops: toStops(steps),
     surplus,
