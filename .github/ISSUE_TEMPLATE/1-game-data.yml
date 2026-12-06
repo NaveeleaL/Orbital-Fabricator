@@ -1,0 +1,48 @@
+name: Wrong or missing game data
+description: An item, recipe, module or ship value is wrong or missing.
+title: "[Data] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping to keep the data right! You can write in English or German.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it about?
+      options:
+        - Item
+        - Recipe
+        - Module
+        - Ship
+        - Facility or location
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Name in the game
+      placeholder: e.g. Wiring Harness M II
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong or missing?
+      description: What Orbital Fabricator shows, and what the game shows.
+      placeholder: |
+        Orbital Fabricator: 60 Silicate Rock → 12 Silicon
+        In the game: 60 Silicate Rock → 14 Silicon
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: Screenshot
+      description: A screenshot from the game helps us check it quickly. Drag the picture in here.
+  - type: input
+    id: season
+    attributes:
+      label: Season or game version
+      placeholder: e.g. Season 2
