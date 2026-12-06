@@ -1,16 +1,17 @@
 -- Public fittings: players can publish a fitting for everyone to see.
 --
--- * player_profiles: the display name a player publishes under. One per
---   account, unique (not case-sensitive). Everyone can read it, so the
---   name shown on a public fitting is always the current one.
+-- * player_profiles: the display name a player chooses after the first
+--   login and publishes under. One per account, unique (not
+--   case-sensitive). Others can only read it once the player has a public
+--   fitting; the name shown on a public fitting is always the current one.
 -- * public_fittings: a copy of a player's fitting at the time of publishing
 --   (ship, modules, which ones are switched off, description, cargo).
 --   Changes to the player's own fitting only show up here after they
 --   update the publication.
 --
--- Everyone (also without login) can read both tables. Publishing needs a
--- login and a display name; players only change and remove their own
--- fittings. Editors can remove any public fitting (moderation); that is
+-- Everyone (also without login) can read the public fittings and the display
+-- names of their authors. Publishing needs a login and a display name;
+-- players only change and remove their own fittings. Editors can remove any public fitting (moderation); that is
 -- written to the change log, so it can be looked up and restored.
 -- Deleting the account removes the display name, all public fittings and
 -- those change-log copies.
@@ -37,10 +38,10 @@ revoke all on public.player_profiles from anon, authenticated;
 grant select on public.player_profiles to anon, authenticated;
 grant insert, update (display_name) on public.player_profiles to authenticated;
 drop policy if exists "Everyone can read display names" on public.player_profiles;
+drop policy if exists "Display names of authors are public" on public.player_profiles;
 drop policy if exists "Players add their own display name" on public.player_profiles;
 drop policy if exists "Players change their own display name" on public.player_profiles;
-create policy "Everyone can read display names" on public.player_profiles
-  for select to anon, authenticated using (true);
+-- (the policy is created further down, after public_fittings exists)
 create policy "Players add their own display name" on public.player_profiles
   for insert to authenticated with check (user_id = (select auth.uid()));
 create policy "Players change their own display name" on public.player_profiles
@@ -71,6 +72,7 @@ create table if not exists public.public_fittings (
 create unique index if not exists public_fittings_source_unique
   on public.public_fittings (user_id, source_id) where source_id is not null;
 create index if not exists public_fittings_ship on public.public_fittings (ship_id);
+create index if not exists public_fittings_user on public.public_fittings (user_id);
 create index if not exists public_fittings_updated on public.public_fittings (updated_at desc);
 
 -- created_at and updated_at are set here, not by the app.
@@ -121,6 +123,14 @@ create policy "Players update their own fittings" on public.public_fittings
   for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy "Players and editors remove fittings" on public.public_fittings
   for delete to authenticated using (user_id = (select auth.uid()) or (select public.is_editor()));
+
+-- A display name is public once the player has published a fitting; before
+-- that only the player sees it.
+create policy "Display names of authors are public" on public.player_profiles
+  for select to anon, authenticated using (
+    user_id = (select auth.uid())
+    or exists (select 1 from public.public_fittings f where f.user_id = player_profiles.user_id)
+  );
 
 -- "Delete my account" now also removes the change-log copies of the
 -- player's fittings that editors removed (the display name and the public

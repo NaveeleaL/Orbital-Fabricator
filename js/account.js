@@ -6,7 +6,16 @@ import { supabase } from './supabase.js';
 let current = null;
 const listeners = new Set();
 
+// The display name a player chooses (player_profiles). Others only see it on
+// fittings the player has published.
+//   undefined = not known (not loaded yet, not logged in, or loading failed)
+//   null      = logged in, no display name chosen yet
+//   { display_name }
+let profile;
+const profileListeners = new Set();
+
 export const currentUser = () => current;
+export const currentProfile = () => profile;
 
 // cb(user | null) - called now and on every login / logout
 export function onUser(cb) {
@@ -15,13 +24,51 @@ export function onUser(cb) {
   return () => listeners.delete(cb);
 }
 
+// cb(profile) - called now and whenever the display name is loaded or changed
+export function onProfile(cb) {
+  profileListeners.add(cb);
+  cb(profile);
+  return () => profileListeners.delete(cb);
+}
+
+function setProfile(value) {
+  profile = value;
+  for (const cb of profileListeners) cb(profile);
+}
+
+async function loadProfile(user) {
+  const { data, error } = await supabase.from('player_profiles').select('display_name').eq('user_id', user.id).maybeSingle();
+  if (current?.id !== user.id) return;
+  if (error) {
+    console.warn('loading the display name failed', error);
+    return;
+  }
+  setProfile(data ?? null);
+}
+
 function setUser(user) {
   if ((user?.id ?? null) === (current?.id ?? null)) {
     current = user;
     return;
   }
   current = user;
+  setProfile(undefined);
   for (const cb of listeners) cb(current);
+  if (user) loadProfile(user);
+}
+
+// saves the display name (first time or changed); throws the database error,
+// e.g. code 23505 when another player already uses the name
+export async function saveDisplayName(name) {
+  const user = current;
+  if (!user) throw new Error('not logged in');
+  if (profile?.display_name === name) return;
+  const update = () => supabase.from('player_profiles').update({ display_name: name }).eq('user_id', user.id);
+  let { error } = profile ? await update() : await supabase.from('player_profiles').insert({ display_name: name });
+  // the name was there after all (loading it had failed)
+  if (error?.code === '23505' && error.message?.includes('pkey')) ({ error } = await update());
+  if (error) throw error;
+  if (current?.id === user.id) setProfile({ display_name: name });
 }
 
 export async function initAccount() {

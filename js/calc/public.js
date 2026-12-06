@@ -1,8 +1,8 @@
 // Public fittings: fittings that players have published, as a grid of cards.
 // Everyone can look at them (also without login) and copy one into their own
-// fittings. Publishing needs the Discord login and a display name
-// (player_profiles). The display name is stored once per account, so a new
-// name shows up on all of the player's public fittings at once.
+// fittings. Publishing needs the Discord login and a display name (chosen
+// after the first login, see account-ui.js). The display name is stored once
+// per account, so a new name shows up on all of the player's fittings at once.
 //   #public        the overview
 //   #public/<id>   one fitting with all its values (a link to share)
 // A public fitting is a copy: changes to the player's own fitting only show
@@ -10,8 +10,12 @@
 import { h, toast } from '../dom.js';
 import { db, imageUrl, picturePath } from '../data.js';
 import { supabase } from '../supabase.js';
-import { currentUser, onUser, displayName } from '../account.js';
-import { loginButton } from '../account-ui.js';
+import {
+  currentUser, onUser, currentProfile, onProfile, saveDisplayName,
+} from '../account.js';
+import {
+  loginButton, displayNameDialog, cleanName, validName, suggestedName, nameProblem,
+} from '../account-ui.js';
 import { t, tName, locale } from '../i18n.js';
 import {
   state, ctx, app, byName, icon, newId, dialog, copy, shipSlots,
@@ -29,7 +33,6 @@ const pub = {
   loading: null,      // promise while loading
   error: null,
   loadedAt: 0,
-  profile: undefined, // own display name: undefined = not loaded, null = none yet, { display_name }
   editor: false,      // editors can remove any public fitting
   open: null,         // id of the fitting shown (#public/<id>)
   query: '',
@@ -119,29 +122,26 @@ function putLocal(row) {
   return p;
 }
 
-async function loadProfile(user) {
-  const { data, error } = await supabase.from('player_profiles').select('display_name').eq('user_id', user.id).maybeSingle();
-  if (error) throw error;
-  if (currentUser()?.id === user.id) pub.profile = data ?? null;
-  return data ?? null;
-}
-
 function userChangedPublic(user) {
-  pub.profile = undefined;
   pub.editor = false;
   if (!user) return;
-  Promise.all([
-    loadProfile(user).catch(() => undefined),
-    supabase.from('editors').select('role').eq('user_id', user.id).maybeSingle(),
-  ]).then(([, editor]) => {
+  supabase.from('editors').select('role').eq('user_id', user.id).maybeSingle().then((editor) => {
     if (currentUser()?.id !== user.id) return;
     pub.editor = !editor.error && !!editor.data;
-    app.renderAll();
+    if (pub.editor) app.renderAll();
   });
+}
+
+// a new display name shows up on the player's own cards right away
+function profileChanged(profile) {
+  const me = currentUser();
+  if (me && profile?.display_name) for (const p of pub.list ?? []) if (p.userId === me.id) p.author = profile.display_name;
+  app.renderAll();
 }
 
 export function initPublic() {
   onUser(userChangedPublic);
+  onProfile(profileChanged);
 }
 
 // ---------------------------------------------------------------------------
@@ -177,47 +177,19 @@ function isOutdated(ship, p) {
   return stable([now.ship_id, now.name, now.modules, now.module_off, now.cargo]) !== stable([p.shipId, p.name, p.modules, p.off, p.cargo]);
 }
 
-// Discord name as a suggestion (never the e-mail address)
-function suggestedName(user) {
-  const name = displayName(user);
-  return name.includes('@') || name === '?' ? '' : cleanName(name).slice(0, 32);
-}
-
-const cleanName = (text) => String(text).replace(/\p{Cc}/gu, '').replace(/\s+/g, ' ').trim();
-const validName = (name) => [...name].length >= 2 && [...name].length <= 32;
-
-async function saveDisplayName(user, name) {
-  if (pub.profile?.display_name === name) return;
-  const { error } = pub.profile
-    ? await supabase.from('player_profiles').update({ display_name: name }).eq('user_id', user.id)
-    : await supabase.from('player_profiles').insert({ display_name: name });
-  if (error) throw error;
-  pub.profile = { display_name: name };
-  for (const p of pub.list ?? []) if (p.userId === user.id) p.author = name;
-}
-
 function problem(e) {
   const text = `${e?.message ?? ''} ${e?.details ?? ''}`;
-  if (e?.code === '23505' && text.includes('display_name')) return t('pub.nameTaken');
   if (e?.code === '23505' && text.includes('source')) {
     pub.list = null;
     loadPublic();
     return t('pub.alreadyPublic');
   }
-  if (e?.code === '23514' && text.includes('display_name')) return t('pub.nameInvalid');
   if (text.includes('too many public fittings')) return t('pub.limit');
-  return t('pub.failed', { error: e?.message ?? e });
-}
-
-function nameField(input) {
-  return h('label', { class: 'field' },
-    h('span', { class: 'muted small' }, t('pub.displayName')),
-    input,
-    h('span', { class: 'muted small' }, t('pub.displayNameHelp')));
+  return nameProblem(e) ?? t('pub.failed', { error: e?.message ?? e });
 }
 
 // ---------------------------------------------------------------------------
-// dialogs: login needed, publish / update, display name
+// dialogs: login needed, publish / update
 // ---------------------------------------------------------------------------
 function loginDialog() {
   const dlg = dialog(h('div', { class: 'dialog-form' },
@@ -231,22 +203,17 @@ function loginDialog() {
       loginButton())));
 }
 
-async function publishDialog(ship, existing) {
+function publishDialog(ship, existing) {
   const user = currentUser();
   if (!user) {
     loginDialog();
     return;
   }
-  if (pub.profile === undefined) {
-    try {
-      await loadProfile(user);
-    } catch (e) {
-      toast(problem(e), 'error');
-      return;
-    }
-  }
+  // The display name is normally chosen after the first login. Who chose
+  // "Later" (or whose name could not be loaded) enters it here.
+  const named = currentProfile()?.display_name;
+  const nameInput = named ? null : h('input', { type: 'text', maxlength: 40, autocomplete: 'off', value: suggestedName(user) });
   const cargoCount = Object.keys(stockOf(`ship:${ship.id}`)).length;
-  const nameInput = h('input', { type: 'text', maxlength: 40, autocomplete: 'off', value: pub.profile?.display_name ?? suggestedName(user) });
   const desc = h('textarea', { rows: 4, maxlength: 500, placeholder: t('pub.descriptionPlaceholder') });
   desc.value = existing ? existing.description : (ship.note ?? '');
   const withCargo = h('input', { type: 'checkbox', checked: existing ? Object.keys(existing.cargo).length > 0 : !ship.asStorage });
@@ -256,15 +223,15 @@ async function publishDialog(ship, existing) {
   const send = async (e) => {
     e.preventDefault();
     err.textContent = '';
-    const name = cleanName(nameInput.value);
-    if (!validName(name)) {
-      err.textContent = t('pub.nameInvalid');
+    const name = nameInput ? cleanName(nameInput.value) : null;
+    if (nameInput && !validName(name)) {
+      err.textContent = t('account.nameInvalid');
       nameInput.focus();
       return;
     }
     submit.disabled = true;
     try {
-      await saveDisplayName(user, name);
+      if (name) await saveDisplayName(name);
       const row = { source_id: ship.id, ...snapshot(ship, withCargo.checked), description: desc.value.trim().slice(0, 500) || null };
       const { data, error } = existing
         ? await supabase.from('public_fittings').update(row).eq('id', existing.id).select(FIELDS).single()
@@ -280,13 +247,28 @@ async function publishDialog(ship, existing) {
     }
   };
 
+  const nameRow = named
+    ? h('div', { class: 'pub-as small' }, t('pub.as'), ' ', h('b', {}, named),
+      h('button', {
+        type: 'button',
+        class: 'small ghost',
+        onclick: () => {
+          dlg.close();
+          displayNameDialog();
+        },
+      }, t('account.changeName')))
+    : h('label', { class: 'field' },
+      h('span', { class: 'muted small' }, t('account.displayName')),
+      nameInput,
+      h('span', { class: 'muted small' }, t('account.nameHelp')));
+
   const dlg = dialog(h('form', { class: 'dialog-form pub-dialog', onsubmit: send },
     h('h2', {}, t(existing ? 'pub.update' : 'pub.dialogTitle')),
     h('p', { class: 'small' }, t('pub.dialogText')),
     h('div', { class: 'pub-dialog-what' }, icon(shipType(ship.shipId), 'm'), h('div', {},
       h('b', {}, ship.name),
       h('div', { class: 'muted small' }, tName(shipType(ship.shipId))))),
-    nameField(nameInput),
+    nameRow,
     h('label', { class: 'field' }, h('span', { class: 'muted small' }, t('pub.description')), desc),
     cargoCount
       ? h('label', { class: 'check-row small' }, withCargo, t('pub.withCargo', { n: cargoCount }))
@@ -297,43 +279,7 @@ async function publishDialog(ship, existing) {
       h('span', { class: 'spacer' }),
       h('button', { type: 'button', onclick: () => dlg.close() }, t('account.cancel')),
       submit)));
-  (pub.profile ? desc : nameInput).focus();
-}
-
-function nameDialog() {
-  const user = currentUser();
-  if (!user) return;
-  const input = h('input', { type: 'text', maxlength: 40, autocomplete: 'off', value: pub.profile?.display_name ?? suggestedName(user) });
-  const err = h('p', { class: 'error small' });
-  const save = h('button', { type: 'submit', class: 'primary' }, t('pub.save'));
-  const dlg = dialog(h('form', {
-    class: 'dialog-form pub-dialog',
-    onsubmit: async (e) => {
-      e.preventDefault();
-      const name = cleanName(input.value);
-      if (!validName(name)) {
-        err.textContent = t('pub.nameInvalid');
-        return;
-      }
-      save.disabled = true;
-      try {
-        await saveDisplayName(user, name);
-        dlg.close();
-        toast(t('pub.nameSaved'));
-        app.renderAll();
-      } catch (x) {
-        err.textContent = problem(x);
-        save.disabled = false;
-      }
-    },
-  },
-  h('h2', {}, t('pub.nameTitle')),
-  nameField(input),
-  err,
-  h('div', { class: 'dialog-actions' }, h('span', { class: 'spacer' }),
-    h('button', { type: 'button', onclick: () => dlg.close() }, t('account.cancel')),
-    save)));
-  input.focus();
+  (nameInput ?? desc).focus();
 }
 
 // ---------------------------------------------------------------------------
@@ -441,13 +387,18 @@ export function renderPublicTab(el) {
 // title, what the tab is for and the player's display name
 function head() {
   const me = currentUser();
+  const profile = currentProfile();
   let account;
   if (!me) {
     account = h('div', { class: 'pub-account' }, h('span', { class: 'muted small' }, t('pub.loginHint')), loginButton());
-  } else if (pub.profile?.display_name) {
+  } else if (profile?.display_name) {
     account = h('div', { class: 'pub-account' },
-      h('span', { class: 'small' }, t('pub.youPublishAs'), ' ', h('b', {}, pub.profile.display_name)),
-      h('button', { type: 'button', class: 'small ghost', onclick: nameDialog }, t('pub.changeName')));
+      h('span', { class: 'small' }, t('pub.youPublishAs'), ' ', h('b', {}, profile.display_name)),
+      h('button', { type: 'button', class: 'small ghost', onclick: () => displayNameDialog() }, t('account.changeName')));
+  } else if (profile === null) {
+    account = h('div', { class: 'pub-account' },
+      h('span', { class: 'muted small' }, t('pub.noNameYet')),
+      h('button', { type: 'button', class: 'small', onclick: () => displayNameDialog() }, t('account.chooseName')));
   } else {
     account = h('div', { class: 'pub-account' }, h('span', { class: 'muted small' }, t('pub.publishHint')));
   }
@@ -502,7 +453,7 @@ function renderList(el) {
     draw();
   });
 
-  const authorName = pub.author ? (list.find((p) => p.userId === pub.author)?.author ?? (pub.author === me?.id ? pub.profile?.display_name : null) ?? '?') : null;
+  const authorName = pub.author ? (list.find((p) => p.userId === pub.author)?.author ?? (pub.author === me?.id ? currentProfile()?.display_name : null) ?? '?') : null;
   const mineCount = me ? list.filter((p) => p.userId === me.id).length : 0;
   const tools = h('div', { class: 'pub-tools' },
     search,

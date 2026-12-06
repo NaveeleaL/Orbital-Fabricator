@@ -225,6 +225,7 @@ body.calc-page {
 .pub-bar.is-public { border-color: rgba(111, 211, 154, .35); }
 .pub-bar.outdated { border-color: rgba(242, 165, 65, .55); }
 .pub-mark { padding: .05rem .55rem; font-size: .75rem; font-weight: 700; color: #0b1a12; background: var(--ok); border-radius: 99px; }
+.pub-as { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
 .pub-dialog-what { display: flex; align-items: center; gap: .7rem; padding: .5rem .6rem; background: var(--card-2); border-radius: 10px; }
 .pub-dialog .error:empty { display: none; }
 .cargo-qty { min-width: 3.5rem; padding-right: .3rem; text-align: right; }

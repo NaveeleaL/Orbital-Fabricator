@@ -1,9 +1,12 @@
 // Login button / account menu for the top bar (optional Discord login).
 import { h, toast } from './dom.js';
 import { t, onLangChange } from './i18n.js';
-import { initAccount, onUser, currentUser, loginWithDiscord, logout, deleteAccount, displayName, avatarUrl } from './account.js';
+import {
+  initAccount, onUser, onProfile, currentUser, currentProfile, saveDisplayName, loginWithDiscord, logout, deleteAccount, displayName, avatarUrl,
+} from './account.js';
 
 export const PRIVACY_URL = 'privacy.html';
+const LATER_KEY = 'orbital-fabricator:name-later:'; // + user id: "Later" was clicked in this browser
 
 let statusEl = null;
 let status = { text: '', error: false };
@@ -21,13 +24,96 @@ function paintStatus() {
   statusEl.hidden = !status.text;
 }
 
-// mounts the account control into `slot` and keeps it up to date
-export async function startAccountUi(slot) {
+// mounts the account control into `slot` and keeps it up to date.
+// askName: after the first login, ask the player to choose a display name
+export async function startAccountUi(slot, { askName = false } = {}) {
   showRedirectError();
   await initAccount();
   const render = () => slot.replaceChildren(currentUser() ? accountMenu(currentUser()) : loginButton(t('account.loginShort')));
   onUser(render);
+  onProfile((profile) => {
+    render();
+    if (askName && profile === null) askForName();
+  });
   onLangChange(render);
+}
+
+// ---------------------------------------------------------------------------
+// display name
+// ---------------------------------------------------------------------------
+export const cleanName = (text) => String(text).replace(/\p{Cc}/gu, '').replace(/\s+/g, ' ').trim();
+export const validName = (name) => [...name].length >= 2 && [...name].length <= 32;
+
+// the Discord name as a suggestion (never the e-mail address)
+export function suggestedName(user) {
+  const name = displayName(user);
+  return name.includes('@') || name === '?' ? '' : [...cleanName(name)].slice(0, 32).join('');
+}
+
+// a readable message for a problem with the display name, null for other errors
+export function nameProblem(e) {
+  const text = `${e?.message ?? ''} ${e?.details ?? ''}`;
+  if (e?.code === '23505' && text.includes('display_name')) return t('account.nameTaken');
+  if (e?.code === '23514' && text.includes('display_name')) return t('account.nameInvalid');
+  return null;
+}
+
+// the player's display name, or the Discord name while none is chosen
+export const shownName = (user) => currentProfile()?.display_name || displayName(user);
+
+function askForName() {
+  const user = currentUser();
+  if (!user || localStorage.getItem(LATER_KEY + user.id) || document.querySelector('dialog.name-dialog')) return;
+  displayNameDialog(true);
+}
+
+// first = right after the first login (with "Later"), otherwise "change"
+export function displayNameDialog(first = false) {
+  const user = currentUser();
+  if (!user) return;
+  const input = h('input', { type: 'text', maxlength: 40, autocomplete: 'off', value: currentProfile()?.display_name ?? suggestedName(user) });
+  const err = h('p', { class: 'error small' });
+  const save = h('button', { type: 'submit', class: 'primary' }, t('account.save'));
+  const cancel = h('button', { type: 'button' }, t(first ? 'account.later' : 'account.cancel'));
+  const form = h('form', { class: 'name-form' },
+    h('h2', {}, t(first ? 'account.nameFirstTitle' : 'account.nameTitle')),
+    first ? h('p', {}, t('account.nameFirstText')) : null,
+    h('label', { class: 'name-field' }, h('span', { class: 'muted small' }, t('account.displayName')), input),
+    h('p', { class: 'muted small' }, t('account.nameHelp')),
+    err,
+    h('div', { class: 'account-actions' }, cancel, save));
+  const dlg = h('dialog', { class: 'dialog name-dialog' }, form);
+  cancel.onclick = () => {
+    if (first) localStorage.setItem(LATER_KEY + user.id, '1');
+    dlg.close();
+  };
+  dlg.addEventListener('cancel', () => {
+    if (first) localStorage.setItem(LATER_KEY + user.id, '1');
+  });
+  dlg.addEventListener('close', () => dlg.remove());
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    err.textContent = '';
+    const name = cleanName(input.value);
+    if (!validName(name)) {
+      err.textContent = t('account.nameInvalid');
+      input.focus();
+      return;
+    }
+    save.disabled = true;
+    try {
+      await saveDisplayName(name);
+      dlg.close();
+      toast(t('account.nameSaved', { name }));
+    } catch (x) {
+      err.textContent = nameProblem(x) ?? t('account.nameFailed', { error: x.message ?? x });
+      save.disabled = false;
+    }
+  });
+  document.body.append(dlg);
+  dlg.showModal();
+  input.focus();
+  input.select();
 }
 
 export function loginButton(label = t('account.login')) {
@@ -48,7 +134,7 @@ export function loginButton(label = t('account.login')) {
 
 function avatar(user) {
   const url = avatarUrl(user);
-  const name = displayName(user);
+  const name = shownName(user);
   return url
     ? h('img', { class: 'avatar', src: url, alt: '', referrerpolicy: 'no-referrer' })
     : h('span', { class: 'avatar avatar-text' }, name.slice(0, 1).toUpperCase());
@@ -57,11 +143,18 @@ function avatar(user) {
 let closeMenu = null;
 
 function accountMenu(user) {
-  const name = displayName(user);
+  const name = shownName(user);
+  const profile = currentProfile();
   statusEl = h('p', { class: 'small muted' });
   paintStatus();
   const menu = h('div', { class: 'account-menu', hidden: true },
-    h('p', {}, t('account.loggedInAs', { name })),
+    h('p', {}, t('account.loggedInAs', { name: displayName(user) })),
+    // undefined: display names are not available (e.g. not loaded)
+    profile !== undefined
+      ? h('div', { class: 'account-name-row' },
+        h('span', { class: 'small' }, profile ? [t('account.displayName'), ': ', h('b', {}, profile.display_name)] : h('span', { class: 'muted' }, t('account.noName'))),
+        h('button', { type: 'button', class: 'small', onclick: () => { menu.hidden = true; displayNameDialog(); } }, t(profile ? 'account.changeName' : 'account.chooseName')))
+      : null,
     statusEl,
     h('a', { href: PRIVACY_URL, class: 'small' }, t('account.privacy')),
     h('div', { class: 'account-actions' },

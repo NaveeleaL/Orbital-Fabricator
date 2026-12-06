@@ -762,7 +762,7 @@ function renderAll() {
 async function start() {
   document.getElementById('lang')?.replaceChildren(languageSelect());
   translatePage();
-  const accountReady = startAccountUi(document.getElementById('account')).catch(() => {});
+  const accountReady = startAccountUi(document.getElementById('account'), { askName: true }).catch(() => {});
   try {
     await load();
   } catch (e) {

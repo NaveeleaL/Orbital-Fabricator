@@ -160,6 +160,16 @@ button.discord-login:hover { background: #4752c4; border-color: #4752c4; }
 .account-menu[hidden] { display: none; }
 .account-menu p { margin: 0; }
 .account-actions { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; }
+.account-name-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.account-name-row b { overflow-wrap: anywhere; }
+
+/* display name dialog (after the first login, or from the account menu) */
+.name-form { display: grid; gap: .7rem; }
+.name-form h2, .name-form p { margin: 0; }
+.name-form .error:empty { display: none; }
+.name-field { display: grid; gap: .25rem; }
+.name-field input { box-sizing: border-box; }
+.name-form .account-actions { margin-top: .2rem; }
 
 dialog.dialog {
   width: min(420px, calc(100% - 2rem));
