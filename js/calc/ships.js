@@ -9,6 +9,7 @@ import { t, tName } from '../i18n.js';
 import { state, app, fmt, icon, newId, shipSlots } from './shared.js';
 import { itemCount, stockOf } from './stock.js';
 import { fitStats } from './fit-stats.js';
+import { publicationOf } from './public.js';
 
 const sameFit = (a, b) => JSON.stringify(cleanFit(a)) === JSON.stringify(cleanFit(b));
 function cleanFit(modules) {
@@ -66,7 +67,8 @@ export function duplicateShip(ship) {
 export function deleteShip(ship) {
   const cargo = itemCount(`ship:${ship.id}`);
   const extra = cargo ? ` ${t('ships.deleteStock', { n: cargo })}` : '';
-  if (!confirm(t('ships.deleteConfirm', { name: ship.name }) + extra)) return false;
+  const stays = publicationOf(ship) ? `\n\n${t('pub.deleteStaysPublic')}` : '';
+  if (!confirm(t('ships.deleteConfirm', { name: ship.name }) + extra + stays)) return false;
   state.ships = state.ships.filter((x) => x !== ship);
   delete state.stock[`ship:${ship.id}`];
   delete state.stockOff[`ship:${ship.id}`];

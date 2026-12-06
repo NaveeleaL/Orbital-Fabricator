@@ -12,6 +12,7 @@ import {
 } from './stock.js';
 import { renderShipsTab, activeShip, useShip, saveCalcShip } from './ships.js';
 import { renderFitterTab } from './fitter.js';
+import { renderPublicTab, initPublic, setPublicOpen, publicOpen } from './public.js';
 import { scheduleSync, setSyncStatus, userChanged } from './sync.js';
 
 const root = document.getElementById('calc');
@@ -683,13 +684,19 @@ function renderAccountPanel() {
 }
 
 // ---------------------------------------------------------------------------
-// tabs: calculator (#), stock (#stock), ships (#ships), fitter (#fitter)
+// tabs: calculator (#), stock (#stock), ships (#ships), fitter (#fitter),
+// public fittings (#public, one of them: #public/<id>)
 // ---------------------------------------------------------------------------
-const TABS = ['calc', 'stock', 'ships', 'fitter'];
+const TABS = ['calc', 'stock', 'ships', 'fitter', 'public'];
+const hashTab = () => location.hash.slice(1).split('/')[0];
 
 function renderTabs() {
   const stockCount = new Set(Object.values(state.stock).flatMap((box) => Object.keys(box))).size;
   const badge = { calc: state.targets.length, stock: stockCount, ships: state.ships.length };
+  // a shorter name where the tabs are narrow
+  const label = (tab) => (tab === 'public'
+    ? [h('span', { class: 'tab-long' }, t('tab.public')), h('span', { class: 'tab-short' }, t('tab.publicShort'))]
+    : t(`tab.${tab}`));
   els.tabs.replaceChildren(...TABS.map((tab) => h('a', {
     href: tab === 'calc' ? '#' : `#${tab}`,
     class: `tab${view === tab ? ' on' : ''}`,
@@ -699,16 +706,18 @@ function renderTabs() {
       e.preventDefault();
       showView('calc');
     },
-  }, t(`tab.${tab}`), badge[tab] ? h('span', { class: 'count' }, String(badge[tab])) : null)));
+  }, label(tab), badge[tab] ? h('span', { class: 'count' }, String(badge[tab])) : null)));
 }
 
 function viewFromHash() {
-  const tab = location.hash.slice(1);
+  const [tab, sub] = location.hash.slice(1).split('/');
+  if (tab === 'public') setPublicOpen(sub ? decodeURIComponent(sub) : null);
   return TABS.includes(tab) ? tab : 'calc';
 }
 
 function showView(next) {
-  if (next === 'calc' && TABS.includes(location.hash.slice(1))) {
+  if (next === 'public') setPublicOpen(null);
+  if (next === 'calc' && TABS.includes(hashTab())) {
     history.pushState(null, '', location.pathname + location.search);
   } else if (next !== 'calc' && location.hash !== `#${next}`) {
     history.pushState(null, '', `#${next}`);
@@ -719,15 +728,27 @@ function showView(next) {
   if (changed) window.scrollTo({ top: 0 });
 }
 
+// back / forward and links like #public/<id>
+function route() {
+  const before = `${view}/${publicOpen()}`;
+  const next = viewFromHash();
+  if (`${next}/${publicOpen()}` === before) return;
+  view = next;
+  renderAll();
+  window.scrollTo({ top: 0 });
+}
+
 function renderAll() {
   renderTabs();
   els.calc.hidden = view !== 'calc';
   els.stockView.hidden = view !== 'stock';
   els.shipsView.hidden = view !== 'ships';
   els.fitterView.hidden = view !== 'fitter';
+  els.publicView.hidden = view !== 'public';
   if (view === 'stock') renderStockTab(els.stockView);
   else if (view === 'ships') renderShipsTab(els.shipsView);
   else if (view === 'fitter') renderFitterTab(els.fitterView);
+  else if (view === 'public') renderPublicTab(els.publicView);
   else {
     renderAccountPanel();
     renderTargets();
@@ -769,7 +790,8 @@ async function start() {
   els.stockView = h('div', { class: 'tab-view stock-view' });
   els.shipsView = h('div', { class: 'tab-view ships-view' });
   els.fitterView = h('div', { class: 'tab-view fitter-view' });
-  root.replaceChildren(els.datalist, els.tabs, els.calc, els.stockView, els.shipsView, els.fitterView);
+  els.publicView = h('div', { class: 'tab-view public-view' });
+  root.replaceChildren(els.datalist, els.tabs, els.calc, els.stockView, els.shipsView, els.fitterView, els.publicView);
   renderDatalist();
   view = viewFromHash();
   renderAll();
@@ -781,6 +803,7 @@ async function start() {
   });
   await accountReady;
   onUser(userChanged);
+  initPublic();
   window.addEventListener('hashchange', () => {
     if (location.hash.startsWith('#plan=')) {
       readSharedPlan();
@@ -789,20 +812,9 @@ async function start() {
       renderAll();
       return;
     }
-    const next = viewFromHash();
-    if (next !== view) {
-      view = next;
-      renderAll();
-      window.scrollTo({ top: 0 });
-    }
+    route();
   });
-  window.addEventListener('popstate', () => {
-    const next = viewFromHash();
-    if (next !== view) {
-      view = next;
-      renderAll();
-    }
-  });
+  window.addEventListener('popstate', route);
 }
 
 start();

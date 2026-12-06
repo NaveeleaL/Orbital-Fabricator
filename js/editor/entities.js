@@ -441,6 +441,7 @@ export function buildEntities() {
     ship_slots: t('ed.ship_slot'),
     module_stats: t('ed.module_stat'),
     effects: t('ed.effect'),
+    public_fittings: t('ed.public_fitting'),
   };
 }
 

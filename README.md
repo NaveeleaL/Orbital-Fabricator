@@ -46,6 +46,12 @@ in which order and where - with your own ship and storage taken into account.
 - Values by category: CPU, power grid and wiring harness load, energy, firepower, defense, mining, navigation and targeting.
 - Save a **ship** (its cargo counts as storage) or a **fitting** to try things out (its cargo does not).
 
+### Public fittings
+
+- Browse the fittings other players have published, search by fitting, ship type or author, and see all of a fitting's values.
+- Copy any public fitting into your own fittings with one click and change it as you like - no login needed.
+- Publish your own fittings under your display name (needs the Discord login), so players can find all your builds.
+
 ### For everyone
 
 - **English and Deutsch**, including the names of all items.
@@ -64,7 +70,7 @@ SpaceGame is in early alpha, so things change quickly. The data (items, recipes,
 |---|---|
 | **Frontend** | Plain HTML, CSS and JavaScript modules, no build step, hosted on GitHub Pages |
 | **Data** | [Supabase](https://supabase.com) (PostgreSQL). Everyone can read the game data, only team members listed as editors can change it, and every change is logged |
-| **Player data** | Only with the optional Discord login: storage, ships and settings, visible only to the player |
+| **Player data** | Only with the optional Discord login: storage, ships and settings, visible only to the player. Fittings a player publishes and their display name are public |
 
 <details>
 <summary><b>Project structure</b></summary>
@@ -73,9 +79,9 @@ SpaceGame is in early alpha, so things change quickly. The data (items, recipes,
 
 | Path | Content |
 |---|---|
-| `index.html`, `js/calc/` | The app with four tabs: Calculator (`app.js`; the calculation itself is in `engine.js`), Storage (`stock.js`), Ships (`ships.js`, overview of saved ships and fittings) and Fitter (`fitter.js`; the ship values with switched-on modules are computed in `fit-stats.js`). `shared.js` holds the state and small helpers, `sync.js` the account sync |
+| `index.html`, `js/calc/` | The app with five tabs: Calculator (`app.js`; the calculation itself is in `engine.js`), Storage (`stock.js`), Ships (`ships.js`, overview of saved ships and fittings), Fitter (`fitter.js`; the ship values with switched-on modules are computed in `fit-stats.js`) and Public fittings (`public.js`, also publishing from the fitter). `shared.js` holds the state and small helpers, `sync.js` the account sync |
 | `editor.html`, `js/editor/` | Data editor for the team (login required) |
-| `js/account.js`, `js/account-ui.js` | Optional player login with Discord: login button, account menu, delete account. Players' own data lives in `player_settings`, `player_storages`, `player_ships` and `player_inventory`, visible only to themselves. The game's fixed storage places are game data in `storage_locations` |
+| `js/account.js`, `js/account-ui.js` | Optional player login with Discord: login button, account menu, delete account. Players' own data lives in `player_settings`, `player_storages`, `player_ships` and `player_inventory`, visible only to themselves. Published fittings (`public_fittings`) and display names (`player_profiles`) can be read by everyone. The game's fixed storage places are game data in `storage_locations` |
 | `privacy.html`, `js/privacy.js` | Privacy page (English and German) |
 | `js/data.js`, `js/dom.js`, `css/common.css` | Shared by the app and the editor |
 | `js/i18n.js`, `js/lang/` | Interface languages (English, German). Add a language by copying `js/lang/en.js` and registering it in `js/i18n.js`. German names of game data are stored in the database (`name_de`, editable in the editor) |

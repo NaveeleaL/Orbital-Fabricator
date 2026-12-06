@@ -13,6 +13,7 @@ import {
   fitStats, isActivatable, isChangeable, moduleValues, DAMAGE_TYPES,
 } from './fit-stats.js';
 import { useShip, duplicateShip, deleteShip } from './ships.js';
+import { publishBar } from './public.js';
 
 const statRow = (key) => db.stats.find((s) => s.key === key);
 const statName = (key) => tName(statRow(key) ?? { name: key });
@@ -164,7 +165,17 @@ function head(ship) {
         })),
       h('div', { class: 'field' }, h('span', { class: 'muted small' }, t('fit.kind')),
         h('div', { class: 'segmented', role: 'radiogroup' }, kind(false), kind(true)))),
-    h('p', { class: 'muted small' }, t(ship.asStorage ? 'fit.kind.shipHelp' : 'fit.kind.fittingHelp')));
+    h('p', { class: 'muted small' }, t(ship.asStorage ? 'fit.kind.shipHelp' : 'fit.kind.fittingHelp')),
+    publishBar(ship));
+}
+
+// a fitting that can only be looked at (public fittings): same window and
+// values, no module picker, no switching, the cargo hold as a list
+export function fitView(ship, cargo) {
+  const stats = fitStats(ship, cargo);
+  return h('div', { class: 'fit-layout' },
+    h('div', { class: 'fit-main' }, fitWindow(ship, stats, true), cargoList(cargo, stats)),
+    statsPanel(stats));
 }
 
 // ---------------------------------------------------------------------------
@@ -179,7 +190,7 @@ function slotSize(slots) {
   return n <= 4 ? 84 : n <= 6 ? 72 : n <= 8 ? 62 : n <= 12 ? 54 : 48;
 }
 
-function fitWindow(ship, stats) {
+function fitWindow(ship, stats, readOnly = false) {
   const type = db.ships.find((s) => s.id === ship.shipId);
   const slots = shipSlots(ship.shipId);
   const areas = { high: [], mid: [], low: [], right: [] };
@@ -192,7 +203,7 @@ function fitWindow(ship, stats) {
     for (let i = 0; i < slot.count; i++) {
       // a module that no longer fits the slot (e.g. size changed in the editor) is taken out
       if (list[i] === undefined || (list[i] != null && !fits.has(list[i]))) list[i] = null;
-      areas[AREA[slot.slot_type] ?? 'right'].push(slotBox(ship, slot, i));
+      areas[AREA[slot.slot_type] ?? 'right'].push(slotBox(ship, slot, i, readOnly));
     }
   }
 
@@ -204,7 +215,7 @@ function fitWindow(ship, stats) {
     h('div', { class: 'sg-ship-name' }, type ? tName(type).toUpperCase() : ''),
     gauges(stats));
 
-  return h('section', { class: 'sg-window', style: `--slot:${slotSize(slots)}px` },
+  return h('section', { class: `sg-window${readOnly ? ' read-only' : ''}`, style: `--slot:${slotSize(slots)}px` },
     h('div', { class: 'sg-title' }, t('fit.windowTitle'), h('span', {}, ship.name)),
     h('div', { class: 'sg-grid' },
       h('div', { class: 'sg-area sg-high' }, ...areas.high),
@@ -212,7 +223,7 @@ function fitWindow(ship, stats) {
       center,
       h('div', { class: 'sg-area sg-right' }, ...areas.right),
       h('div', { class: 'sg-area sg-low' }, ...areas.low)),
-    h('p', { class: 'sg-hint' }, t('fit.hint')));
+    readOnly ? null : h('p', { class: 'sg-hint' }, t('fit.hint')));
 }
 
 function gauge(label, used, max, unit = '') {
@@ -233,20 +244,21 @@ function gauges(stats) {
     gauge(t('fit.harness').toUpperCase(), power.load, power.max, 'kW'));
 }
 
-function slotBox(ship, slot, index) {
+function slotBox(ship, slot, index, readOnly = false) {
   const id = ship.modules[slot.slot_type][index];
   const module = id != null ? db.modules.find((m) => m.id === id) : null;
   const label = lookupName('slot_types', slot.slot_type).toUpperCase();
   const off = !!ship.off?.[slot.slot_type]?.[index];
   const activatable = isActivatable(module);
+  const onOff = module && activatable ? ` (${off ? t('fit.off') : t('fit.on')})` : '';
   const box = h('div', {
     class: `sg-slot${module ? ' filled' : ''}${module && activatable ? (off ? ' is-off' : ' is-on') : ''}`,
-    role: 'button',
-    tabindex: '0',
-    title: module ? tName(module) : `${label}${slot.size ? ` ${slot.size}` : ''}`,
-    'aria-label': module ? `${label}: ${tName(module)}` : `${label} ${slot.size ?? ''}`,
-    onclick: () => openPicker(ship, slot, index),
-    onkeydown: (e) => {
+    role: readOnly ? null : 'button',
+    tabindex: readOnly ? null : '0',
+    title: module ? `${tName(module)}${readOnly ? onOff : ''}` : `${label}${slot.size ? ` ${slot.size}` : ''}`,
+    'aria-label': module ? `${label}: ${tName(module)}${readOnly ? onOff : ''}` : `${label} ${slot.size ?? ''}`,
+    onclick: readOnly ? null : () => openPicker(ship, slot, index),
+    onkeydown: readOnly ? null : (e) => {
       if (e.target !== e.currentTarget) return; // e.g. the on/off button inside
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -263,7 +275,12 @@ function slotBox(ship, slot, index) {
     path ? h('img', { class: 'sg-mod', src: imageUrl(path), alt: '' }) : h('span', { class: 'sg-mod sg-mod-text' }, initials(tName(module))),
     h('span', { class: 'sg-slot-name' }, tName(module)),
   );
-  if (activatable) {
+  if (activatable && readOnly) {
+    // only shows whether the module is switched on
+    const mark = h('span', { class: 'sg-power', 'aria-hidden': 'true' });
+    mark.innerHTML = POWER_ICON;
+    box.append(mark);
+  } else if (activatable) {
     const button = h('button', {
       type: 'button',
       class: 'sg-power',
@@ -474,6 +491,27 @@ function cargoPanel(ship, stats) {
           },
         }, '✕'))))
       : h('p', { class: 'muted small' }, t('fit.cargoEmpty')));
+}
+
+// the cargo hold of a public fitting: only a list
+function cargoList(cargo, stats) {
+  const rows = Object.entries(cargo)
+    .map(([id, q]) => [db.items.find((i) => i.id === Number(id)), q])
+    .filter(([item]) => item)
+    .sort(([a], [b]) => byName(a, b));
+  const hold = stats?.res.cargo;
+  return h('section', { class: 'panel fit-cargo' },
+    h('div', { class: 'group-head' },
+      h('h2', {}, t('fit.cargo')),
+      h('span', { class: 'spacer' }),
+      hold ? h('span', { class: `muted small${hold.used > hold.max ? ' over-text' : ''}` }, `${fmt(hold.used)} / ${fmt(hold.max)} m³`) : null),
+    rows.length
+      ? h('div', { class: 'stock-list' }, ...rows.map(([item, q]) => h('div', { class: 'target-row' },
+        icon(item, 's'),
+        h('span', { class: 'grow' }, tName(item)),
+        item.volume != null ? h('span', { class: 'muted small' }, `${fmt(item.volume * q)} m³`) : null,
+        h('b', { class: 'cargo-qty' }, fmt(q)))))
+      : h('p', { class: 'muted small' }, t('pub.noCargo')));
 }
 
 // ---------------------------------------------------------------------------
