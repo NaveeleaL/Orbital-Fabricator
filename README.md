@@ -88,9 +88,6 @@ SpaceGame is in early alpha, so things change quickly. The data (items, recipes,
 
 </details>
 
-> [!IMPORTANT]
-> Only the **publishable** Supabase key belongs in this repository. Never commit the secret / `service_role` key or the database password.
-
 ## Disclaimer and license
 
 Orbital Fabricator is a free fan project and is not affiliated with SpaceGame or its developers MonkeyCab. Names and pictures from the game belong to their owners.
